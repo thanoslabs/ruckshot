@@ -68,6 +68,7 @@ fn restart(
     keys: Res<ButtonInput<KeyCode>>,
     mut round: ResMut<Round>,
     mut arsenal: ResMut<Arsenal>,
+    mut loadout: ResMut<crate::equipment::Loadout>,
     mut player: ResetPlayer,
     old: RoundEntities,
 ) {
@@ -93,6 +94,7 @@ fn restart(
         ));
     }
     *arsenal = Arsenal::default();
+    *loadout = crate::equipment::Loadout::default();
     round.started = true;
     round.finished = false;
     for (index, position) in [
