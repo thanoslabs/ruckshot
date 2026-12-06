@@ -1,5 +1,8 @@
 use bevy::prelude::*;
 
+mod controls;
+use controls::{ControlsPlugin, Player};
+
 #[derive(States, Default, Debug, Clone, Copy, Eq, PartialEq, Hash)]
 pub enum GameState {
     #[default]
@@ -16,6 +19,7 @@ impl Plugin for FoundationPlugin {
         app.init_state::<GameState>()
             .insert_resource(Time::<Fixed>::from_hz(60.0))
             .insert_resource(ClearColor(Color::srgb(0.08, 0.10, 0.13)))
+            .add_plugins(ControlsPlugin)
             .add_systems(Startup, setup)
             .add_systems(OnEnter(GameState::Loading), finish_loading)
             .add_systems(Update, state_controls);
@@ -24,7 +28,10 @@ impl Plugin for FoundationPlugin {
 
 fn setup(mut commands: Commands) {
     commands.spawn(Camera2d);
-    commands.spawn(Sprite::from_color(Color::srgb(0.6, 0.8, 0.6), Vec2::splat(24.0)));
+    commands.spawn((
+        Player,
+        Sprite::from_color(Color::srgb(0.6, 0.8, 0.6), Vec2::splat(24.0)),
+    ));
 }
 
 fn finish_loading(mut next: ResMut<NextState<GameState>>) {

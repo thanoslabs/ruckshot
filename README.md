@@ -6,6 +6,8 @@ A fast, chunky pixel-art bullet-hell extraction roguelite built in Rust and Bevy
 
 ## Development
 
-Install the Rust version in `.tool-versions` with mise or asdf. The application and Rust checks arrive in the next M0 changes. See [roadmap](https://github.com/thanoslabs/ruckshot/issues/1).
+Install Rust from .tool-versions with mise or asdf, then run `cargo run`. Enter starts, WASD moves, mouse aims, Escape pauses/resumes. Current scene is a placeholder, not the combat prototype.
+
+See [development](docs/development.md), [game design](docs/game-design.md), [architecture](docs/architecture.md) and [roadmap](https://github.com/thanoslabs/ruckshot/issues/1).
 
 MIT licensed. Contributions follow [CONTRIBUTING.md](CONTRIBUTING.md).
