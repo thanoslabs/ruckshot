@@ -2,7 +2,7 @@ use bevy::prelude::*;
 
 use crate::{
     GameState,
-    combat::{Damage, DamageKind, Enemy, Health, resolve_damage},
+    combat::{Damage, DamageKind, Defense, Destructible, Enemy, Health, StatusEffects, resolve_damage},
     controls::{Dodge, Player},
     weapons::{Arsenal, Projectile},
 };
@@ -38,14 +38,26 @@ impl Plugin for ArenaPlugin {
 }
 
 type RoundEntities<'w, 's> =
-    Query<'w, 's, Entity, Or<(With<Enemy>, With<Projectile>, With<AmmoDrop>)>>;
+    Query<'w, 's, Entity, Or<(With<Enemy>, With<Projectile>, With<AmmoDrop>, With<Destructible>)>>;
+
+type ResetPlayer<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static mut Transform,
+        &'static mut Health,
+        &'static mut Dodge,
+        &'static mut Defense,
+    ),
+    With<Player>,
+>;
 
 fn restart(
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
     mut round: ResMut<Round>,
     mut arsenal: ResMut<Arsenal>,
-    mut player: Query<(&mut Transform, &mut Health, &mut Dodge), With<Player>>,
+    mut player: ResetPlayer,
     old: RoundEntities,
 ) {
     if round.started && !keys.just_pressed(KeyCode::KeyT) {
@@ -54,10 +66,20 @@ fn restart(
     for entity in &old {
         commands.entity(entity).despawn();
     }
-    for (mut pose, mut health, mut dodge) in &mut player {
+    for (mut pose, mut health, mut dodge, mut defense) in &mut player {
         *pose = Transform::default();
         health.0 = 100.0;
+        *defense = Defense::starter();
         *dodge = Dodge::default();
+    }
+    for x in [-140.0, 140.0] {
+        commands.spawn((
+            Destructible,
+            Health(30.0),
+            Defense::default(),
+            Sprite::from_color(Color::srgb(0.5, 0.35, 0.2), Vec2::splat(28.0)),
+            Transform::from_xyz(x, 0.0, 0.0),
+        ));
     }
     *arsenal = Arsenal::default();
     round.started = true;
@@ -82,6 +104,8 @@ fn restart(
         commands.spawn((
             Enemy,
             Health(60.0),
+            Defense::default(),
+            StatusEffects::default(),
             Foe {
                 kind,
                 timer: 1.5 + index as f32 * 0.2,
@@ -95,7 +119,12 @@ fn restart(
 type PlayerTarget<'w, 's> = Query<
     'w,
     's,
-    (&'static Transform, &'static mut Health, &'static Dodge),
+    (
+        &'static Transform,
+        &'static mut Health,
+        &'static Dodge,
+        &'static mut Defense,
+    ),
     (With<Player>, Without<Enemy>),
 >;
 type EnemyActors<'w, 's> = Query<
@@ -106,6 +135,7 @@ type EnemyActors<'w, 's> = Query<
         &'static mut Transform,
         &'static mut Foe,
         &'static Health,
+        &'static StatusEffects,
     ),
     (With<Enemy>, Without<Player>),
 >;
@@ -120,18 +150,18 @@ fn enemy_ai(
     if round.finished {
         return;
     }
-    let Some((player_pose, mut health, dodge)) = player.iter_mut().next() else {
+    let Some((player_pose, mut health, dodge, mut defense)) = player.iter_mut().next() else {
         return;
     };
     let dt = time.delta_secs();
-    for (source, mut pose, mut foe, enemy_health) in &mut enemies {
+    for (source, mut pose, mut foe, enemy_health, status) in &mut enemies {
         if enemy_health.0 <= 0.0 {
             continue;
         }
         let delta = (player_pose.translation - pose.translation).truncate();
         let direction = delta.normalize_or_zero();
         if foe.kind == 0 || (foe.kind == 1 && delta.length() > 180.0) {
-            pose.translation += (direction * 75.0 * dt).extend(0.0);
+            pose.translation += (direction * 75.0 * status.speed_factor() * dt).extend(0.0);
         }
         foe.timer -= dt;
         if foe.timer > 0.0 {
@@ -142,6 +172,7 @@ fn enemy_ai(
             if delta.length() < 30.0 && dodge.remaining <= 0.0 {
                 resolve_damage(
                     &mut health,
+                    &mut defense,
                     Damage {
                         source,
                         amount: 10.0,
@@ -152,13 +183,12 @@ fn enemy_ai(
             }
             continue;
         }
-        let count = if foe.kind == 2 { 12 } else { 1 };
-        for index in 0..count {
-            let heading = if count == 1 {
-                direction
-            } else {
-                Vec2::from_angle(index as f32 * std::f32::consts::TAU / count as f32)
-            };
+        let headings: Vec<_> = if foe.kind == 2 {
+            crate::patterns::radial(12, 0.0).collect()
+        } else {
+            crate::patterns::fan(direction, 1, 0.0).collect()
+        };
+        for heading in headings {
             commands.spawn((
                 Projectile {
                     velocity: heading * 160.0,
