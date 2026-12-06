@@ -1,7 +1,4 @@
 ---
-title: Home
+title: Ruckshot
 ---
-
-Project documentation. Every markdown file under `docs/` is built into a static site by [nebula-md](https://github.com/thanoslabs/nebula-md) and published to GitHub Pages on merge to `main` (public repositories only).
-
-Link between pages with Obsidian-style `[[wikilinks]]`.
+Ruckshot is an arcade bullet-hell extraction roguelite. See [[game-design]], [[architecture]], [[development]] and the [implementation roadmap](https://github.com/thanoslabs/ruckshot/issues/1).
