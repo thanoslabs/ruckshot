@@ -96,10 +96,9 @@ fn projectiles(
                             continue;
                         }
                         if let Some(t) = segment_hit(start, end, pose.translation.truncate(), 14.0)
+                            && nearest.is_none_or(|(_, best)| t < best)
                         {
-                            if nearest.is_none_or(|(_, best)| t < best) {
-                                nearest = Some((target, t));
-                            }
+                            nearest = Some((target, t));
                         }
                     }
                 }

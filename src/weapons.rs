@@ -112,11 +112,11 @@ fn fire(
 ) {
     let dt = time.delta_secs();
     arsenal.cooldown = (arsenal.cooldown - dt).max(0.0);
-    if let Some(index) = input.select.take() {
-        if index != arsenal.selected {
-            arsenal.selected = index;
-            arsenal.reload = 0.0;
-        }
+    if let Some(index) = input.select.take()
+        && index != arsenal.selected
+    {
+        arsenal.selected = index;
+        arsenal.reload = 0.0;
     }
     let i = arsenal.selected;
     let weapon = WEAPONS[i];

@@ -37,13 +37,16 @@ impl Plugin for ArenaPlugin {
     }
 }
 
+type RoundEntities<'w, 's> =
+    Query<'w, 's, Entity, Or<(With<Enemy>, With<Projectile>, With<AmmoDrop>)>>;
+
 fn restart(
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
     mut round: ResMut<Round>,
     mut arsenal: ResMut<Arsenal>,
     mut player: Query<(&mut Transform, &mut Health, &mut Dodge), With<Player>>,
-    old: Query<Entity, Or<(With<Enemy>, With<Projectile>, With<AmmoDrop>)>>,
+    old: RoundEntities,
 ) {
     if round.started && !keys.just_pressed(KeyCode::KeyT) {
         return;
@@ -89,12 +92,25 @@ fn restart(
     }
 }
 
+type PlayerTarget<'w, 's> = Query<
+    'w,
+    's,
+    (&'static Transform, &'static mut Health, &'static Dodge),
+    (With<Player>, Without<Enemy>),
+>;
+type EnemyActors<'w, 's> = Query<
+    'w,
+    's,
+    (&'static mut Transform, &'static mut Foe, &'static Health),
+    (With<Enemy>, Without<Player>),
+>;
+
 fn enemy_ai(
     mut commands: Commands,
     time: Res<Time<Fixed>>,
     round: Res<Round>,
-    mut player: Query<(&Transform, &mut Health, &Dodge), (With<Player>, Without<Enemy>)>,
-    mut enemies: Query<(&mut Transform, &mut Foe, &Health), (With<Enemy>, Without<Player>)>,
+    mut player: PlayerTarget,
+    mut enemies: EnemyActors,
 ) {
     if round.finished {
         return;
