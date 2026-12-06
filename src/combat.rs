@@ -29,8 +29,53 @@ pub struct Damage {
     pub penetration: f32,
 }
 
-pub fn resolve_damage(health: &mut Health, damage: Damage) {
-    health.0 = (health.0 - damage.amount.max(0.0)).max(0.0);
+#[derive(Component, Default)]
+pub struct Defense {
+    pub shield: f32,
+    pub shield_max: f32,
+    pub integrity: f32,
+    pub resistance: f32,
+    recharge_delay: f32,
+}
+
+impl Defense {
+    pub fn starter() -> Self {
+        Self {
+            shield: 25.0,
+            shield_max: 25.0,
+            integrity: 40.0,
+            resistance: 0.3,
+            recharge_delay: 0.0,
+        }
+    }
+}
+
+pub fn resolve_damage(health: &mut Health, defense: &mut Defense, damage: Damage) {
+    let mut remaining = damage.amount.max(0.0);
+    if remaining == 0.0 {
+        return;
+    }
+    defense.recharge_delay = 3.0;
+    let absorbed = remaining.min(defense.shield);
+    defense.shield -= absorbed;
+    remaining -= absorbed;
+    let reduction = (defense.resistance * (1.0 - damage.penetration.clamp(0.0, 1.0)))
+        .clamp(0.0, 1.0);
+    let blocked = (remaining * reduction).min(defense.integrity);
+    defense.integrity -= blocked;
+    health.0 = (health.0 - (remaining - blocked)).max(0.0);
+}
+
+fn recharge(time: Res<Time<Fixed>>, mut actors: Query<(&Health, &mut Defense)>) {
+    for (health, mut defense) in &mut actors {
+        if health.0 <= 0.0 {
+            continue;
+        }
+        defense.recharge_delay = (defense.recharge_delay - time.delta_secs()).max(0.0);
+        if defense.recharge_delay == 0.0 {
+            defense.shield = (defense.shield + 10.0 * time.delta_secs()).min(defense.shield_max);
+        }
+    }
 }
 
 pub fn modified_value(base: f32, flat: f32, additive: f32, multiplier: f32) -> f32 {
@@ -46,7 +91,7 @@ impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             FixedUpdate,
-            (projectiles, melee)
+            (projectiles, melee, recharge)
                 .chain()
                 .run_if(in_state(GameState::Playing)),
         );
@@ -84,6 +129,7 @@ type Targets<'w, 's> = Query<
         Entity,
         &'static Transform,
         &'static mut Health,
+        &'static mut Defense,
         Option<&'static Player>,
         Option<&'static Dodge>,
     ),
@@ -97,7 +143,7 @@ fn projectiles(
     mut targets: Targets,
 ) {
     let mut grid: HashMap<IVec2, Vec<Entity>> = HashMap::new();
-    for (entity, transform, _, _, _) in &targets {
+    for (entity, transform, _, _, _, _) in &targets {
         grid.entry(cell(transform.translation.truncate()))
             .or_default()
             .push(entity);
@@ -113,7 +159,7 @@ fn projectiles(
             for y in min.y..=max.y {
                 if let Some(entities) = grid.get(&IVec2::new(x, y)) {
                     for &target in entities {
-                        let Ok((_, pose, health, player, dodge)) = targets.get(target) else {
+                        let Ok((_, pose, health, _, player, dodge)) = targets.get(target) else {
                             continue;
                         };
                         if health.0 <= 0.0
@@ -132,8 +178,8 @@ fn projectiles(
             }
         }
         if let Some((target, _)) = nearest {
-            if let Ok((_, _, mut health, _, _)) = targets.get_mut(target) {
-                resolve_damage(&mut health, bullet.damage);
+            if let Ok((_, _, mut health, mut defense, _, _)) = targets.get_mut(target) {
+                resolve_damage(&mut health, &mut defense, bullet.damage);
             }
             commands.entity(entity).despawn();
             continue;
@@ -151,7 +197,7 @@ fn melee(
     time: Res<Time<Fixed>>,
     mut cooldown: Local<f32>,
     players: Query<(Entity, &Transform), With<Player>>,
-    mut enemies: Query<(&Transform, &mut Health), With<Enemy>>,
+    mut enemies: Query<(&Transform, &mut Health, &mut Defense), With<Enemy>>,
 ) {
     *cooldown = (*cooldown - time.delta_secs()).max(0.0);
     if !keys.pressed(KeyCode::KeyQ) || *cooldown > 0.0 {
@@ -161,10 +207,11 @@ fn melee(
         return;
     };
     *cooldown = 0.5;
-    for (pose, mut health) in &mut enemies {
+    for (pose, mut health, mut defense) in &mut enemies {
         if pose.translation.distance(player.translation) < 45.0 {
             resolve_damage(
                 &mut health,
+                &mut defense,
                 Damage {
                     source,
                     amount: 25.0,
@@ -179,6 +226,25 @@ fn melee(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shield_then_armor_then_health() {
+        let mut health = Health(100.0);
+        let mut defense = Defense::starter();
+        resolve_damage(
+            &mut health,
+            &mut defense,
+            Damage {
+                source: Entity::PLACEHOLDER,
+                amount: 45.0,
+                kind: DamageKind::Kinetic,
+                penetration: 0.0,
+            },
+        );
+        assert_eq!(defense.shield, 0.0);
+        assert_eq!(defense.integrity, 34.0);
+        assert_eq!(health.0, 86.0);
+    }
+
     #[test]
     fn modifier_order() {
         assert_eq!(modified_value(10.0, 2.0, 0.5, 2.0), 36.0);

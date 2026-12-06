@@ -40,6 +40,7 @@ fn setup(mut commands: Commands) {
         Player,
         Dodge::default(),
         combat::Health(100.0),
+        combat::Defense::starter(),
         Sprite::from_color(Color::srgb(0.6, 0.8, 0.6), Vec2::splat(24.0)),
     ));
 }

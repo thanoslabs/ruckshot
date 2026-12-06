@@ -2,7 +2,7 @@ use bevy::prelude::*;
 
 use crate::{
     GameState,
-    combat::{Damage, DamageKind, Enemy, Health, resolve_damage},
+    combat::{Damage, DamageKind, Defense, Enemy, Health, resolve_damage},
     controls::{Dodge, Player},
     weapons::{Arsenal, Projectile},
 };
@@ -40,12 +40,24 @@ impl Plugin for ArenaPlugin {
 type RoundEntities<'w, 's> =
     Query<'w, 's, Entity, Or<(With<Enemy>, With<Projectile>, With<AmmoDrop>)>>;
 
+type ResetPlayer<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static mut Transform,
+        &'static mut Health,
+        &'static mut Dodge,
+        &'static mut Defense,
+    ),
+    With<Player>,
+>;
+
 fn restart(
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
     mut round: ResMut<Round>,
     mut arsenal: ResMut<Arsenal>,
-    mut player: Query<(&mut Transform, &mut Health, &mut Dodge), With<Player>>,
+    mut player: ResetPlayer,
     old: RoundEntities,
 ) {
     if round.started && !keys.just_pressed(KeyCode::KeyT) {
@@ -54,9 +66,10 @@ fn restart(
     for entity in &old {
         commands.entity(entity).despawn();
     }
-    for (mut pose, mut health, mut dodge) in &mut player {
+    for (mut pose, mut health, mut dodge, mut defense) in &mut player {
         *pose = Transform::default();
         health.0 = 100.0;
+        *defense = Defense::starter();
         *dodge = Dodge::default();
     }
     *arsenal = Arsenal::default();
@@ -82,6 +95,7 @@ fn restart(
         commands.spawn((
             Enemy,
             Health(60.0),
+            Defense::default(),
             Foe {
                 kind,
                 timer: 1.5 + index as f32 * 0.2,
@@ -95,7 +109,12 @@ fn restart(
 type PlayerTarget<'w, 's> = Query<
     'w,
     's,
-    (&'static Transform, &'static mut Health, &'static Dodge),
+    (
+        &'static Transform,
+        &'static mut Health,
+        &'static Dodge,
+        &'static mut Defense,
+    ),
     (With<Player>, Without<Enemy>),
 >;
 type EnemyActors<'w, 's> = Query<
@@ -120,7 +139,7 @@ fn enemy_ai(
     if round.finished {
         return;
     }
-    let Some((player_pose, mut health, dodge)) = player.iter_mut().next() else {
+    let Some((player_pose, mut health, dodge, mut defense)) = player.iter_mut().next() else {
         return;
     };
     let dt = time.delta_secs();
@@ -142,6 +161,7 @@ fn enemy_ai(
             if delta.length() < 30.0 && dodge.remaining <= 0.0 {
                 resolve_damage(
                     &mut health,
+                    &mut defense,
                     Damage {
                         source,
                         amount: 10.0,
