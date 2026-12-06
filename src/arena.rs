@@ -2,7 +2,7 @@ use bevy::prelude::*;
 
 use crate::{
     GameState,
-    combat::{Damage, DamageKind, Defense, Enemy, Health, resolve_damage},
+    combat::{Damage, DamageKind, Defense, Destructible, Enemy, Health, StatusEffects, resolve_damage},
     controls::{Dodge, Player},
     weapons::{Arsenal, Projectile},
 };
@@ -38,7 +38,7 @@ impl Plugin for ArenaPlugin {
 }
 
 type RoundEntities<'w, 's> =
-    Query<'w, 's, Entity, Or<(With<Enemy>, With<Projectile>, With<AmmoDrop>)>>;
+    Query<'w, 's, Entity, Or<(With<Enemy>, With<Projectile>, With<AmmoDrop>, With<Destructible>)>>;
 
 type ResetPlayer<'w, 's> = Query<
     'w,
@@ -72,6 +72,15 @@ fn restart(
         *defense = Defense::starter();
         *dodge = Dodge::default();
     }
+    for x in [-140.0, 140.0] {
+        commands.spawn((
+            Destructible,
+            Health(30.0),
+            Defense::default(),
+            Sprite::from_color(Color::srgb(0.5, 0.35, 0.2), Vec2::splat(28.0)),
+            Transform::from_xyz(x, 0.0, 0.0),
+        ));
+    }
     *arsenal = Arsenal::default();
     round.started = true;
     round.finished = false;
@@ -96,6 +105,7 @@ fn restart(
             Enemy,
             Health(60.0),
             Defense::default(),
+            StatusEffects::default(),
             Foe {
                 kind,
                 timer: 1.5 + index as f32 * 0.2,
@@ -125,6 +135,7 @@ type EnemyActors<'w, 's> = Query<
         &'static mut Transform,
         &'static mut Foe,
         &'static Health,
+        &'static StatusEffects,
     ),
     (With<Enemy>, Without<Player>),
 >;
@@ -143,14 +154,14 @@ fn enemy_ai(
         return;
     };
     let dt = time.delta_secs();
-    for (source, mut pose, mut foe, enemy_health) in &mut enemies {
+    for (source, mut pose, mut foe, enemy_health, status) in &mut enemies {
         if enemy_health.0 <= 0.0 {
             continue;
         }
         let delta = (player_pose.translation - pose.translation).truncate();
         let direction = delta.normalize_or_zero();
         if foe.kind == 0 || (foe.kind == 1 && delta.length() > 180.0) {
-            pose.translation += (direction * 75.0 * dt).extend(0.0);
+            pose.translation += (direction * 75.0 * status.speed_factor() * dt).extend(0.0);
         }
         foe.timer -= dt;
         if foe.timer > 0.0 {

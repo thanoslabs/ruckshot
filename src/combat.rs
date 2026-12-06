@@ -85,13 +85,60 @@ pub fn modified_value(base: f32, flat: f32, additive: f32, multiplier: f32) -> f
 #[derive(Component)]
 pub struct Enemy;
 
+#[derive(Component)]
+pub struct Destructible;
+
+#[derive(Component, Default)]
+pub struct StatusEffects {
+    burn: f32,
+    chill: f32,
+    corrosion: f32,
+}
+
+impl StatusEffects {
+    pub fn apply(&mut self, kind: DamageKind) {
+        match kind {
+            DamageKind::Thermal => self.burn = 3.0,
+            DamageKind::Cryogenic => self.chill = 2.0,
+            DamageKind::Corrosive => self.corrosion = 3.0,
+            _ => {}
+        }
+    }
+
+    pub fn speed_factor(&self) -> f32 {
+        if self.chill > 0.0 { 0.6 } else { 1.0 }
+    }
+}
+
+fn tick_status(time: Res<Time<Fixed>>, mut actors: Query<(&mut Health, &mut Defense, &mut StatusEffects)>) {
+    let dt = time.delta_secs();
+    for (mut health, mut defense, mut status) in &mut actors {
+        if health.0 <= 0.0 { continue; }
+        if status.burn > 0.0 {
+            health.0 = (health.0 - 4.0 * dt.min(status.burn)).max(0.0);
+        }
+        if status.corrosion > 0.0 {
+            defense.integrity = (defense.integrity - 5.0 * dt.min(status.corrosion)).max(0.0);
+        }
+        status.burn = (status.burn - dt).max(0.0);
+        status.chill = (status.chill - dt).max(0.0);
+        status.corrosion = (status.corrosion - dt).max(0.0);
+    }
+}
+
+fn remove_destroyed(mut commands: Commands, objects: Query<(Entity, &Health), With<Destructible>>) {
+    for (entity, health) in &objects {
+        if health.0 <= 0.0 { commands.entity(entity).despawn(); }
+    }
+}
+
 pub struct CombatPlugin;
 
 impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             FixedUpdate,
-            (projectiles, melee, recharge)
+            (projectiles, melee, tick_status, recharge, remove_destroyed)
                 .chain()
                 .run_if(in_state(GameState::Playing)),
         );
@@ -132,6 +179,7 @@ type Targets<'w, 's> = Query<
         &'static mut Defense,
         Option<&'static Player>,
         Option<&'static Dodge>,
+        Option<&'static mut StatusEffects>,
     ),
     Without<Projectile>,
 >;
@@ -143,7 +191,7 @@ fn projectiles(
     mut targets: Targets,
 ) {
     let mut grid: HashMap<IVec2, Vec<Entity>> = HashMap::new();
-    for (entity, transform, _, _, _, _) in &targets {
+    for (entity, transform, _, _, _, _, _) in &targets {
         grid.entry(cell(transform.translation.truncate()))
             .or_default()
             .push(entity);
@@ -159,7 +207,7 @@ fn projectiles(
             for y in min.y..=max.y {
                 if let Some(entities) = grid.get(&IVec2::new(x, y)) {
                     for &target in entities {
-                        let Ok((_, pose, health, _, player, dodge)) = targets.get(target) else {
+                        let Ok((_, pose, health, _, player, dodge, _)) = targets.get(target) else {
                             continue;
                         };
                         if health.0 <= 0.0
@@ -178,8 +226,11 @@ fn projectiles(
             }
         }
         if let Some((target, _)) = nearest {
-            if let Ok((_, _, mut health, mut defense, _, _)) = targets.get_mut(target) {
+            if let Ok((_, _, mut health, mut defense, _, _, status)) = targets.get_mut(target) {
                 resolve_damage(&mut health, &mut defense, bullet.damage);
+                if let Some(mut status) = status {
+                    status.apply(bullet.damage.kind);
+                }
             }
             commands.entity(entity).despawn();
             continue;
