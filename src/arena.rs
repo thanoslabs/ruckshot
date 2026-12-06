@@ -1,6 +1,11 @@
 use bevy::prelude::*;
 
-use crate::{GameState, combat::{Enemy, Health}, controls::{Dodge, Player}, weapons::{Arsenal, Projectile}};
+use crate::{
+    GameState,
+    combat::{Enemy, Health},
+    controls::{Dodge, Player},
+    weapons::{Arsenal, Projectile},
+};
 
 #[derive(Component)]
 struct Foe {
@@ -23,7 +28,12 @@ impl Plugin for ArenaPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Round>()
             .add_systems(Update, restart.run_if(in_state(GameState::Playing)))
-            .add_systems(FixedUpdate, (enemy_ai, cleanup).chain().run_if(in_state(GameState::Playing)));
+            .add_systems(
+                FixedUpdate,
+                (enemy_ai, cleanup)
+                    .chain()
+                    .run_if(in_state(GameState::Playing)),
+            );
     }
 }
 
@@ -35,8 +45,12 @@ fn restart(
     mut player: Query<(&mut Transform, &mut Health, &mut Dodge), With<Player>>,
     old: Query<Entity, Or<(With<Enemy>, With<Projectile>, With<AmmoDrop>)>>,
 ) {
-    if round.started && !keys.just_pressed(KeyCode::KeyT) { return; }
-    for entity in &old { commands.entity(entity).despawn(); }
+    if round.started && !keys.just_pressed(KeyCode::KeyT) {
+        return;
+    }
+    for entity in &old {
+        commands.entity(entity).despawn();
+    }
     for (mut pose, mut health, mut dodge) in &mut player {
         *pose = Transform::default();
         health.0 = 100.0;
@@ -45,10 +59,33 @@ fn restart(
     *arsenal = Arsenal::default();
     round.started = true;
     round.finished = false;
-    for (index, position) in [Vec2::new(-280.0, 120.0), Vec2::new(280.0, 120.0), Vec2::new(0.0, -180.0), Vec2::new(-280.0, -120.0), Vec2::new(280.0, -120.0), Vec2::new(0.0, 180.0)].into_iter().enumerate() {
+    for (index, position) in [
+        Vec2::new(-280.0, 120.0),
+        Vec2::new(280.0, 120.0),
+        Vec2::new(0.0, -180.0),
+        Vec2::new(-280.0, -120.0),
+        Vec2::new(280.0, -120.0),
+        Vec2::new(0.0, 180.0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let kind = index % 3;
-        let color = [Color::srgb(0.9, 0.3, 0.3), Color::srgb(0.9, 0.5, 0.2), Color::srgb(0.7, 0.3, 0.9)][kind];
-        commands.spawn((Enemy, Health(60.0), Foe { kind, timer: 1.5 + index as f32 * 0.2 }, Sprite::from_color(color, Vec2::splat(26.0)), Transform::from_translation(position.extend(0.0))));
+        let color = [
+            Color::srgb(0.9, 0.3, 0.3),
+            Color::srgb(0.9, 0.5, 0.2),
+            Color::srgb(0.7, 0.3, 0.9),
+        ][kind];
+        commands.spawn((
+            Enemy,
+            Health(60.0),
+            Foe {
+                kind,
+                timer: 1.5 + index as f32 * 0.2,
+            },
+            Sprite::from_color(color, Vec2::splat(26.0)),
+            Transform::from_translation(position.extend(0.0)),
+        ));
     }
 }
 
@@ -59,27 +96,50 @@ fn enemy_ai(
     mut player: Query<(&Transform, &mut Health, &Dodge), (With<Player>, Without<Enemy>)>,
     mut enemies: Query<(&mut Transform, &mut Foe, &Health), (With<Enemy>, Without<Player>)>,
 ) {
-    if round.finished { return; }
-    let Some((player_pose, mut health, dodge)) = player.iter_mut().next() else { return; };
+    if round.finished {
+        return;
+    }
+    let Some((player_pose, mut health, dodge)) = player.iter_mut().next() else {
+        return;
+    };
     let dt = time.delta_secs();
     for (mut pose, mut foe, enemy_health) in &mut enemies {
-        if enemy_health.0 <= 0.0 { continue; }
+        if enemy_health.0 <= 0.0 {
+            continue;
+        }
         let delta = (player_pose.translation - pose.translation).truncate();
         let direction = delta.normalize_or_zero();
         if foe.kind == 0 || (foe.kind == 1 && delta.length() > 180.0) {
             pose.translation += (direction * 75.0 * dt).extend(0.0);
         }
         foe.timer -= dt;
-        if foe.timer > 0.0 { continue; }
+        if foe.timer > 0.0 {
+            continue;
+        }
         foe.timer = if foe.kind == 0 { 0.7 } else { 1.6 };
         if foe.kind == 0 {
-            if delta.length() < 30.0 && dodge.remaining <= 0.0 { health.0 = (health.0 - 10.0).max(0.0); }
+            if delta.length() < 30.0 && dodge.remaining <= 0.0 {
+                health.0 = (health.0 - 10.0).max(0.0);
+            }
             continue;
         }
         let count = if foe.kind == 2 { 12 } else { 1 };
         for index in 0..count {
-            let heading = if count == 1 { direction } else { Vec2::from_angle(index as f32 * std::f32::consts::TAU / count as f32) };
-            commands.spawn((Projectile { velocity: heading * 160.0, damage: 12.0, lifetime: 4.0, hostile: true }, Sprite::from_color(Color::srgb(1.0, 0.2, 0.45), Vec2::splat(9.0)), Transform::from_translation(pose.translation + (heading * 18.0).extend(1.0))));
+            let heading = if count == 1 {
+                direction
+            } else {
+                Vec2::from_angle(index as f32 * std::f32::consts::TAU / count as f32)
+            };
+            commands.spawn((
+                Projectile {
+                    velocity: heading * 160.0,
+                    damage: 12.0,
+                    lifetime: 4.0,
+                    hostile: true,
+                },
+                Sprite::from_color(Color::srgb(1.0, 0.2, 0.45), Vec2::splat(9.0)),
+                Transform::from_translation(pose.translation + (heading * 18.0).extend(1.0)),
+            ));
         }
     }
 }
@@ -92,13 +152,24 @@ fn cleanup(
     enemies: Query<(Entity, &Transform, &Health), With<Enemy>>,
     drops: Query<(Entity, &Transform), With<AmmoDrop>>,
 ) {
-    if !round.started || round.finished { return; }
-    let Some((pose, health)) = player.iter().next() else { return; };
+    if !round.started || round.finished {
+        return;
+    }
+    let Some((pose, health)) = player.iter().next() else {
+        return;
+    };
     let mut alive = 0;
     for (entity, enemy_pose, hp) in &enemies {
-        if hp.0 > 0.0 { alive += 1; continue; }
+        if hp.0 > 0.0 {
+            alive += 1;
+            continue;
+        }
         commands.entity(entity).despawn();
-        commands.spawn((AmmoDrop, Sprite::from_color(Color::srgb(0.2, 0.8, 0.9), Vec2::splat(12.0)), *enemy_pose));
+        commands.spawn((
+            AmmoDrop,
+            Sprite::from_color(Color::srgb(0.2, 0.8, 0.9), Vec2::splat(12.0)),
+            *enemy_pose,
+        ));
     }
     for (entity, drop_pose) in &drops {
         if pose.translation.distance(drop_pose.translation) < 25.0 {

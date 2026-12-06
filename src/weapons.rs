@@ -13,9 +13,30 @@ struct Weapon {
 }
 
 const WEAPONS: [Weapon; 3] = [
-    Weapon { capacity: 12, interval: 0.25, reload: 0.8, pellets: 1, spread: 0.0, damage: 20.0 },
-    Weapon { capacity: 30, interval: 0.09, reload: 1.1, pellets: 1, spread: 0.0, damage: 9.0 },
-    Weapon { capacity: 6, interval: 0.65, reload: 1.3, pellets: 7, spread: 0.32, damage: 8.0 },
+    Weapon {
+        capacity: 12,
+        interval: 0.25,
+        reload: 0.8,
+        pellets: 1,
+        spread: 0.0,
+        damage: 20.0,
+    },
+    Weapon {
+        capacity: 30,
+        interval: 0.09,
+        reload: 1.1,
+        pellets: 1,
+        spread: 0.0,
+        damage: 9.0,
+    },
+    Weapon {
+        capacity: 6,
+        interval: 0.65,
+        reload: 1.3,
+        pellets: 7,
+        spread: 0.32,
+        damage: 8.0,
+    },
 ];
 
 #[derive(Resource)]
@@ -29,7 +50,13 @@ pub struct Arsenal {
 
 impl Default for Arsenal {
     fn default() -> Self {
-        Self { selected: 0, magazines: [12, 30, 6], reserve: [48, 90, 18], cooldown: 0.0, reload: 0.0 }
+        Self {
+            selected: 0,
+            magazines: [12, 30, 6],
+            reserve: [48, 90, 18],
+            cooldown: 0.0,
+            reload: 0.0,
+        }
     }
 }
 
@@ -59,19 +86,37 @@ impl Plugin for WeaponsPlugin {
     }
 }
 
-fn sample(keys: Res<ButtonInput<KeyCode>>, mouse: Option<Res<ButtonInput<MouseButton>>>, mut input: ResMut<WeaponInput>) {
+fn sample(
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse: Option<Res<ButtonInput<MouseButton>>>,
+    mut input: ResMut<WeaponInput>,
+) {
     input.fire = mouse.is_some_and(|mouse| mouse.pressed(MouseButton::Left));
     input.reload |= keys.just_pressed(KeyCode::KeyR);
-    for (index, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3].into_iter().enumerate() {
-        if keys.just_pressed(key) { input.select = Some(index); }
+    for (index, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3]
+        .into_iter()
+        .enumerate()
+    {
+        if keys.just_pressed(key) {
+            input.select = Some(index);
+        }
     }
 }
 
-fn fire(mut commands: Commands, time: Res<Time<Fixed>>, mut input: ResMut<WeaponInput>, mut arsenal: ResMut<Arsenal>, players: Query<&Transform, With<Player>>) {
+fn fire(
+    mut commands: Commands,
+    time: Res<Time<Fixed>>,
+    mut input: ResMut<WeaponInput>,
+    mut arsenal: ResMut<Arsenal>,
+    players: Query<&Transform, With<Player>>,
+) {
     let dt = time.delta_secs();
     arsenal.cooldown = (arsenal.cooldown - dt).max(0.0);
     if let Some(index) = input.select.take() {
-        if index != arsenal.selected { arsenal.selected = index; arsenal.reload = 0.0; }
+        if index != arsenal.selected {
+            arsenal.selected = index;
+            arsenal.reload = 0.0;
+        }
     }
     let i = arsenal.selected;
     let weapon = WEAPONS[i];
@@ -86,19 +131,34 @@ fn fire(mut commands: Commands, time: Res<Time<Fixed>>, mut input: ResMut<Weapon
         return;
     }
     if (std::mem::take(&mut input.reload) || (input.fire && arsenal.magazines[i] == 0))
-        && arsenal.magazines[i] < weapon.capacity && arsenal.reserve[i] > 0 {
+        && arsenal.magazines[i] < weapon.capacity
+        && arsenal.reserve[i] > 0
+    {
         arsenal.reload = weapon.reload;
         return;
     }
-    if !input.fire || arsenal.cooldown > 0.0 || arsenal.magazines[i] == 0 { return; }
-    let Some(player) = players.iter().next() else { return; };
+    if !input.fire || arsenal.cooldown > 0.0 || arsenal.magazines[i] == 0 {
+        return;
+    }
+    let Some(player) = players.iter().next() else {
+        return;
+    };
     arsenal.magazines[i] -= 1;
     arsenal.cooldown = weapon.interval;
     for pellet in 0..weapon.pellets {
-        let angle = if weapon.pellets == 1 { 0.0 } else { weapon.spread * (2.0 * pellet as f32 / (weapon.pellets - 1) as f32 - 1.0) };
+        let angle = if weapon.pellets == 1 {
+            0.0
+        } else {
+            weapon.spread * (2.0 * pellet as f32 / (weapon.pellets - 1) as f32 - 1.0)
+        };
         let direction = (player.rotation * Quat::from_rotation_z(angle) * Vec3::X).truncate();
         commands.spawn((
-            Projectile { velocity: direction * 650.0, damage: weapon.damage, lifetime: 1.5, hostile: false },
+            Projectile {
+                velocity: direction * 650.0,
+                damage: weapon.damage,
+                lifetime: 1.5,
+                hostile: false,
+            },
             Sprite::from_color(Color::srgb(1.0, 0.85, 0.3), Vec2::new(8.0, 4.0)),
             Transform::from_translation(player.translation + (direction * 18.0).extend(1.0)),
         ));
