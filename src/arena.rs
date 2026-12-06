@@ -2,7 +2,7 @@ use bevy::prelude::*;
 
 use crate::{
     GameState,
-    combat::{Enemy, Health},
+    combat::{Damage, DamageKind, Enemy, Health, resolve_damage},
     controls::{Dodge, Player},
     weapons::{Arsenal, Projectile},
 };
@@ -101,7 +101,12 @@ type PlayerTarget<'w, 's> = Query<
 type EnemyActors<'w, 's> = Query<
     'w,
     's,
-    (&'static mut Transform, &'static mut Foe, &'static Health),
+    (
+        Entity,
+        &'static mut Transform,
+        &'static mut Foe,
+        &'static Health,
+    ),
     (With<Enemy>, Without<Player>),
 >;
 
@@ -119,7 +124,7 @@ fn enemy_ai(
         return;
     };
     let dt = time.delta_secs();
-    for (mut pose, mut foe, enemy_health) in &mut enemies {
+    for (source, mut pose, mut foe, enemy_health) in &mut enemies {
         if enemy_health.0 <= 0.0 {
             continue;
         }
@@ -135,7 +140,15 @@ fn enemy_ai(
         foe.timer = if foe.kind == 0 { 0.7 } else { 1.6 };
         if foe.kind == 0 {
             if delta.length() < 30.0 && dodge.remaining <= 0.0 {
-                health.0 = (health.0 - 10.0).max(0.0);
+                resolve_damage(
+                    &mut health,
+                    Damage {
+                        source,
+                        amount: 10.0,
+                        kind: DamageKind::Kinetic,
+                        penetration: 0.0,
+                    },
+                );
             }
             continue;
         }
@@ -149,7 +162,12 @@ fn enemy_ai(
             commands.spawn((
                 Projectile {
                     velocity: heading * 160.0,
-                    damage: 12.0,
+                    damage: Damage {
+                        source,
+                        amount: 12.0,
+                        kind: DamageKind::Kinetic,
+                        penetration: 0.0,
+                    },
                     lifetime: 4.0,
                     hostile: true,
                 },

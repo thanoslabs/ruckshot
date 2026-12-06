@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 mod arena;
-mod combat;
+pub mod combat;
 mod controls;
 mod weapons;
 use controls::{ControlsPlugin, Dodge, Player};

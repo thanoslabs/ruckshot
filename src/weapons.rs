@@ -1,6 +1,10 @@
 use bevy::prelude::*;
 
-use crate::{GameState, controls::Player};
+use crate::{
+    GameState,
+    combat::{Damage, DamageKind, modified_value},
+    controls::Player,
+};
 
 #[derive(Clone, Copy)]
 struct Weapon {
@@ -63,7 +67,7 @@ impl Default for Arsenal {
 #[derive(Component)]
 pub struct Projectile {
     pub velocity: Vec2,
-    pub damage: f32,
+    pub damage: Damage,
     pub lifetime: f32,
     pub hostile: bool,
 }
@@ -108,7 +112,7 @@ fn fire(
     time: Res<Time<Fixed>>,
     mut input: ResMut<WeaponInput>,
     mut arsenal: ResMut<Arsenal>,
-    players: Query<&Transform, With<Player>>,
+    players: Query<(Entity, &Transform), With<Player>>,
 ) {
     let dt = time.delta_secs();
     arsenal.cooldown = (arsenal.cooldown - dt).max(0.0);
@@ -140,7 +144,7 @@ fn fire(
     if !input.fire || arsenal.cooldown > 0.0 || arsenal.magazines[i] == 0 {
         return;
     }
-    let Some(player) = players.iter().next() else {
+    let Some((source, player)) = players.iter().next() else {
         return;
     };
     arsenal.magazines[i] -= 1;
@@ -155,7 +159,12 @@ fn fire(
         commands.spawn((
             Projectile {
                 velocity: direction * 650.0,
-                damage: weapon.damage,
+                damage: Damage {
+                    source,
+                    amount: modified_value(weapon.damage, 0.0, 0.0, 1.0),
+                    kind: DamageKind::Kinetic,
+                    penetration: 0.0,
+                },
                 lifetime: 1.5,
                 hostile: false,
             },

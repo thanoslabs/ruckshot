@@ -10,6 +10,33 @@ use crate::{
 #[derive(Component)]
 pub struct Health(pub f32);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DamageKind {
+    Kinetic,
+    Thermal,
+    Electrical,
+    Cryogenic,
+    Corrosive,
+    Explosive,
+    Anomalous,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Damage {
+    pub source: Entity,
+    pub amount: f32,
+    pub kind: DamageKind,
+    pub penetration: f32,
+}
+
+pub fn resolve_damage(health: &mut Health, damage: Damage) {
+    health.0 = (health.0 - damage.amount.max(0.0)).max(0.0);
+}
+
+pub fn modified_value(base: f32, flat: f32, additive: f32, multiplier: f32) -> f32 {
+    ((base + flat) * (1.0 + additive) * multiplier).max(0.0)
+}
+
 #[derive(Component)]
 pub struct Enemy;
 
@@ -106,7 +133,7 @@ fn projectiles(
         }
         if let Some((target, _)) = nearest {
             if let Ok((_, _, mut health, _, _)) = targets.get_mut(target) {
-                health.0 = (health.0 - bullet.damage).max(0.0);
+                resolve_damage(&mut health, bullet.damage);
             }
             commands.entity(entity).despawn();
             continue;
@@ -123,20 +150,28 @@ fn melee(
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time<Fixed>>,
     mut cooldown: Local<f32>,
-    players: Query<&Transform, With<Player>>,
+    players: Query<(Entity, &Transform), With<Player>>,
     mut enemies: Query<(&Transform, &mut Health), With<Enemy>>,
 ) {
     *cooldown = (*cooldown - time.delta_secs()).max(0.0);
     if !keys.pressed(KeyCode::KeyQ) || *cooldown > 0.0 {
         return;
     }
-    let Some(player) = players.iter().next() else {
+    let Some((source, player)) = players.iter().next() else {
         return;
     };
     *cooldown = 0.5;
     for (pose, mut health) in &mut enemies {
         if pose.translation.distance(player.translation) < 45.0 {
-            health.0 = (health.0 - 25.0).max(0.0);
+            resolve_damage(
+                &mut health,
+                Damage {
+                    source,
+                    amount: 25.0,
+                    kind: DamageKind::Kinetic,
+                    penetration: 0.0,
+                },
+            );
         }
     }
 }
@@ -144,6 +179,11 @@ fn melee(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn modifier_order() {
+        assert_eq!(modified_value(10.0, 2.0, 0.5, 2.0), 36.0);
+    }
+
     #[test]
     fn fast_projectile_hits_thin_target() {
         assert!(
