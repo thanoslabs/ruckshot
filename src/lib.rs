@@ -1,8 +1,9 @@
 use bevy::prelude::*;
 
 mod arena;
-mod combat;
+pub mod combat;
 mod controls;
+pub mod patterns;
 mod weapons;
 use controls::{ControlsPlugin, Dodge, Player};
 
@@ -40,6 +41,7 @@ fn setup(mut commands: Commands) {
         Player,
         Dodge::default(),
         combat::Health(100.0),
+        combat::Defense::starter(),
         Sprite::from_color(Color::srgb(0.6, 0.8, 0.6), Vec2::splat(24.0)),
     ));
 }
