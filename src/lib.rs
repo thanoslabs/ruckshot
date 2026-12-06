@@ -3,6 +3,7 @@ use bevy::prelude::*;
 mod arena;
 pub mod combat;
 mod controls;
+pub mod inventory;
 pub mod items;
 pub mod patterns;
 mod weapons;
