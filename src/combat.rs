@@ -132,11 +132,19 @@ fn remove_destroyed(mut commands: Commands, objects: Query<(Entity, &Health), Wi
     }
 }
 
+#[derive(Event, Clone, Copy, Debug)]
+pub struct HitResolved {
+    pub target: Entity,
+    pub damage: Damage,
+    pub killed: bool,
+    pub shield_broken: bool,
+}
+
 pub struct CombatPlugin;
 
 impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
+        app.add_event::<HitResolved>().add_systems(
             FixedUpdate,
             (projectiles, melee, tick_status, recharge, remove_destroyed)
                 .chain()
@@ -189,6 +197,7 @@ fn projectiles(
     time: Res<Time<Fixed>>,
     mut bullets: Query<(Entity, &mut Transform, &mut Projectile)>,
     mut targets: Targets,
+    mut hits: EventWriter<HitResolved>,
 ) {
     let mut grid: HashMap<IVec2, Vec<Entity>> = HashMap::new();
     for (entity, transform, _, _, _, _, _) in &targets {
@@ -227,7 +236,14 @@ fn projectiles(
         }
         if let Some((target, _)) = nearest {
             if let Ok((_, _, mut health, mut defense, _, _, status)) = targets.get_mut(target) {
+                let had_shield = defense.shield > 0.0;
                 resolve_damage(&mut health, &mut defense, bullet.damage);
+                hits.write(HitResolved {
+                    target,
+                    damage: bullet.damage,
+                    killed: health.0 <= 0.0,
+                    shield_broken: had_shield && defense.shield == 0.0,
+                });
                 if let Some(mut status) = status {
                     status.apply(bullet.damage.kind);
                 }
