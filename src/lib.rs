@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 mod controls;
-use controls::{ControlsPlugin, Player};
+use controls::{ControlsPlugin, Dodge, Player};
 
 #[derive(States, Default, Debug, Clone, Copy, Eq, PartialEq, Hash)]
 pub enum GameState {
@@ -30,6 +30,7 @@ fn setup(mut commands: Commands) {
     commands.spawn(Camera2d);
     commands.spawn((
         Player,
+        Dodge::default(),
         Sprite::from_color(Color::srgb(0.6, 0.8, 0.6), Vec2::splat(24.0)),
     ));
 }

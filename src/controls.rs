@@ -5,10 +5,18 @@ use crate::GameState;
 #[derive(Component)]
 pub struct Player;
 
+#[derive(Component, Default)]
+pub struct Dodge {
+    pub remaining: f32,
+    cooldown: f32,
+    direction: Vec2,
+}
+
 #[derive(Resource, Default)]
 pub struct PlayerCommand {
     pub movement: Vec2,
     pub aim: Option<Vec2>,
+    pub dodge: bool,
 }
 
 pub struct ControlsPlugin;
@@ -38,6 +46,7 @@ fn sample_input(
         axis(KeyCode::KeyW, KeyCode::KeyS),
     )
     .normalize_or_zero();
+    command.dodge |= keys.just_pressed(KeyCode::Space);
     command.aim = windows
         .iter()
         .next()
@@ -50,11 +59,36 @@ fn sample_input(
 
 fn move_player(
     time: Res<Time<Fixed>>,
-    command: Res<PlayerCommand>,
-    mut players: Query<&mut Transform, With<Player>>,
+    mut command: ResMut<PlayerCommand>,
+    mut players: Query<(&mut Transform, &mut Dodge, &mut Sprite), With<Player>>,
 ) {
-    for mut transform in &mut players {
-        transform.translation += (command.movement * 120.0 * time.delta_secs()).extend(0.0);
+    let dt = time.delta_secs();
+    for (mut transform, mut dodge, mut sprite) in &mut players {
+        dodge.cooldown = (dodge.cooldown - dt).max(0.0);
+        if command.dodge && dodge.cooldown == 0.0 {
+            dodge.direction = if command.movement != Vec2::ZERO {
+                command.movement
+            } else {
+                (transform.rotation * Vec3::X).truncate()
+            };
+            dodge.remaining = 0.18;
+            dodge.cooldown = 0.65;
+        }
+        let rolling = dodge.remaining > 0.0;
+        let velocity = if rolling {
+            dodge.direction * 420.0
+        } else {
+            command.movement * 180.0
+        };
+        transform.translation += (velocity * dt).extend(0.0);
+        transform.translation.x = transform.translation.x.clamp(-440.0, 440.0);
+        transform.translation.y = transform.translation.y.clamp(-230.0, 230.0);
+        dodge.remaining = (dodge.remaining - dt).max(0.0);
+        sprite.color = if rolling {
+            Color::srgb(0.9, 0.95, 1.0)
+        } else {
+            Color::srgb(0.6, 0.8, 0.6)
+        };
         if let Some(aim) = command.aim {
             let direction = aim - transform.translation.truncate();
             if direction.length_squared() > 0.0 {
@@ -62,4 +96,5 @@ fn move_player(
             }
         }
     }
+    command.dodge = false;
 }
