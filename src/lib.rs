@@ -1,6 +1,9 @@
 use bevy::prelude::*;
 
 mod controls;
+mod weapons;
+mod combat;
+mod arena;
 use controls::{ControlsPlugin, Dodge, Player};
 
 #[derive(States, Default, Debug, Clone, Copy, Eq, PartialEq, Hash)]
@@ -19,7 +22,7 @@ impl Plugin for FoundationPlugin {
         app.init_state::<GameState>()
             .insert_resource(Time::<Fixed>::from_hz(60.0))
             .insert_resource(ClearColor(Color::srgb(0.08, 0.10, 0.13)))
-            .add_plugins(ControlsPlugin)
+            .add_plugins((ControlsPlugin, weapons::WeaponsPlugin, combat::CombatPlugin, arena::ArenaPlugin))
             .add_systems(Startup, setup)
             .add_systems(OnEnter(GameState::Loading), finish_loading)
             .add_systems(Update, state_controls);
@@ -31,6 +34,7 @@ fn setup(mut commands: Commands) {
     commands.spawn((
         Player,
         Dodge::default(),
+        combat::Health(100.0),
         Sprite::from_color(Color::srgb(0.6, 0.8, 0.6), Vec2::splat(24.0)),
     ));
 }
