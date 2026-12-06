@@ -59,8 +59,8 @@ pub fn resolve_damage(health: &mut Health, defense: &mut Defense, damage: Damage
     let absorbed = remaining.min(defense.shield);
     defense.shield -= absorbed;
     remaining -= absorbed;
-    let reduction = (defense.resistance * (1.0 - damage.penetration.clamp(0.0, 1.0)))
-        .clamp(0.0, 1.0);
+    let reduction =
+        (defense.resistance * (1.0 - damage.penetration.clamp(0.0, 1.0))).clamp(0.0, 1.0);
     let blocked = (remaining * reduction).min(defense.integrity);
     defense.integrity -= blocked;
     health.0 = (health.0 - (remaining - blocked)).max(0.0);
@@ -110,10 +110,15 @@ impl StatusEffects {
     }
 }
 
-fn tick_status(time: Res<Time<Fixed>>, mut actors: Query<(&mut Health, &mut Defense, &mut StatusEffects)>) {
+fn tick_status(
+    time: Res<Time<Fixed>>,
+    mut actors: Query<(&mut Health, &mut Defense, &mut StatusEffects)>,
+) {
     let dt = time.delta_secs();
     for (mut health, mut defense, mut status) in &mut actors {
-        if health.0 <= 0.0 { continue; }
+        if health.0 <= 0.0 {
+            continue;
+        }
         if status.burn > 0.0 {
             health.0 = (health.0 - 4.0 * dt.min(status.burn)).max(0.0);
         }
@@ -128,7 +133,9 @@ fn tick_status(time: Res<Time<Fixed>>, mut actors: Query<(&mut Health, &mut Defe
 
 fn remove_destroyed(mut commands: Commands, objects: Query<(Entity, &Health), With<Destructible>>) {
     for (entity, health) in &objects {
-        if health.0 <= 0.0 { commands.entity(entity).despawn(); }
+        if health.0 <= 0.0 {
+            commands.entity(entity).despawn();
+        }
     }
 }
 

@@ -157,7 +157,11 @@ fn fire(
                 damage: Damage {
                     source,
                     amount: modified_value(weapon.damage, 0.0, 0.0, 1.0),
-                    kind: [DamageKind::Kinetic, DamageKind::Thermal, DamageKind::Cryogenic][i],
+                    kind: [
+                        DamageKind::Kinetic,
+                        DamageKind::Thermal,
+                        DamageKind::Cryogenic,
+                    ][i],
                     penetration: 0.0,
                 },
                 lifetime: 1.5,

@@ -2,7 +2,9 @@ use bevy::prelude::*;
 
 use crate::{
     GameState,
-    combat::{Damage, DamageKind, Defense, Destructible, Enemy, Health, StatusEffects, resolve_damage},
+    combat::{
+        Damage, DamageKind, Defense, Destructible, Enemy, Health, StatusEffects, resolve_damage,
+    },
     controls::{Dodge, Player},
     weapons::{Arsenal, Projectile},
 };
@@ -37,8 +39,17 @@ impl Plugin for ArenaPlugin {
     }
 }
 
-type RoundEntities<'w, 's> =
-    Query<'w, 's, Entity, Or<(With<Enemy>, With<Projectile>, With<AmmoDrop>, With<Destructible>)>>;
+type RoundEntities<'w, 's> = Query<
+    'w,
+    's,
+    Entity,
+    Or<(
+        With<Enemy>,
+        With<Projectile>,
+        With<AmmoDrop>,
+        With<Destructible>,
+    )>,
+>;
 
 type ResetPlayer<'w, 's> = Query<
     'w,

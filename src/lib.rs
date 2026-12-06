@@ -3,8 +3,8 @@ use bevy::prelude::*;
 mod arena;
 pub mod combat;
 mod controls;
-mod weapons;
 pub mod patterns;
+mod weapons;
 use controls::{ControlsPlugin, Dodge, Player};
 
 #[derive(States, Default, Debug, Clone, Copy, Eq, PartialEq, Hash)]
