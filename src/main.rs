@@ -1,4 +1,7 @@
-use bevy::prelude::*;
+use bevy::{
+    diagnostic::{EntityCountDiagnosticsPlugin, FrameTimeDiagnosticsPlugin, LogDiagnosticsPlugin},
+    prelude::*,
+};
 use ruckshot::FoundationPlugin;
 
 fn main() {
@@ -11,6 +14,11 @@ fn main() {
             }),
             ..default()
         }))
-        .add_plugins(FoundationPlugin)
+        .add_plugins((
+            FoundationPlugin,
+            FrameTimeDiagnosticsPlugin::default(),
+            EntityCountDiagnosticsPlugin,
+            LogDiagnosticsPlugin::default(),
+        ))
         .run();
 }
