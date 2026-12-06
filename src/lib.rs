@@ -4,6 +4,7 @@ mod arena;
 pub mod combat;
 mod controls;
 mod weapons;
+pub mod patterns;
 use controls::{ControlsPlugin, Dodge, Player};
 
 #[derive(States, Default, Debug, Clone, Copy, Eq, PartialEq, Hash)]

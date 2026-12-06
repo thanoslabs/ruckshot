@@ -183,13 +183,12 @@ fn enemy_ai(
             }
             continue;
         }
-        let count = if foe.kind == 2 { 12 } else { 1 };
-        for index in 0..count {
-            let heading = if count == 1 {
-                direction
-            } else {
-                Vec2::from_angle(index as f32 * std::f32::consts::TAU / count as f32)
-            };
+        let headings: Vec<_> = if foe.kind == 2 {
+            crate::patterns::radial(12, 0.0).collect()
+        } else {
+            crate::patterns::fan(direction, 1, 0.0).collect()
+        };
+        for heading in headings {
             commands.spawn((
                 Projectile {
                     velocity: heading * 160.0,
