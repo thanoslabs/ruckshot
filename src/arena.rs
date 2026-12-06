@@ -180,6 +180,6 @@ fn cleanup(
     }
     if health.0 <= 0.0 || alive == 0 {
         round.finished = true;
-        info!("Round ended. Press T to restart.");
+        bevy::log::info!("Round ended. Press T to restart.");
     }
 }
