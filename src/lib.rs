@@ -5,6 +5,7 @@ pub mod combat;
 mod controls;
 pub mod equipment;
 mod extraction;
+mod expedition;
 pub mod inventory;
 mod inventory_ui;
 mod minimap;
@@ -35,6 +36,7 @@ impl Plugin for FoundationPlugin {
         app.init_state::<GameState>()
             .init_resource::<equipment::Loadout>()
             .init_resource::<extraction::Extraction>()
+            .init_resource::<expedition::Expedition>()
             .init_resource::<seed::SeedSelection>()
             .insert_resource(Time::<Fixed>::from_hz(60.0))
             .insert_resource(ClearColor(Color::srgb(0.08, 0.10, 0.13)))
@@ -51,6 +53,7 @@ impl Plugin for FoundationPlugin {
             .add_systems(Startup, setup)
             .add_systems(OnEnter(GameState::Loading), finish_loading)
             .add_systems(Update, state_controls)
+            .add_systems(Update, expedition::elapsed.run_if(in_state(GameState::Playing)))
             .add_systems(Update, seed::edit_seed.run_if(in_state(GameState::Menu)));
     }
 }
@@ -84,9 +87,10 @@ fn state_controls(
 ) {
     match state.get() {
         GameState::Menu if keys.just_pressed(KeyCode::Enter) => next.set(GameState::Playing),
+        GameState::Playing if keys.just_pressed(KeyCode::KeyT) => next.set(GameState::Defeat),
         GameState::Playing if keys.just_pressed(KeyCode::Escape) => next.set(GameState::Paused),
         GameState::Victory | GameState::Defeat if keys.just_pressed(KeyCode::Enter) => {
-            next.set(GameState::Playing);
+            next.set(GameState::Menu);
         }
         GameState::Paused if keys.just_pressed(KeyCode::Escape) => next.set(GameState::Playing),
         _ => {}
