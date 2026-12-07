@@ -67,7 +67,7 @@ fn hud(
             defense.integrity,
             ["PISTOL", "SMG", "SHOTGUN"][i],
             arsenal.magazines[i],
-            arsenal.reserve[i],
+            loadout.storage.count(crate::weapons::ammo_type(i)),
             if arsenal.reload > 0.0 { "RELOAD" } else { "" },
             loadout.grams() as f32 / 1000.0,
             alive

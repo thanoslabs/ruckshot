@@ -128,6 +128,27 @@ impl Grid {
         true
     }
 
+    pub fn count(&self, item: ItemId) -> u32 {
+        self.entries
+            .iter()
+            .filter(|p| p.stack.item == item)
+            .map(|p| p.stack.count)
+            .sum()
+    }
+
+    pub fn consume(&mut self, item: ItemId, amount: u32) -> u32 {
+        let mut remaining = amount;
+        for p in &mut self.entries {
+            if p.stack.item == item {
+                let taken = remaining.min(p.stack.count);
+                p.stack.count -= taken;
+                remaining -= taken;
+            }
+        }
+        self.entries.retain(|p| p.stack.count > 0);
+        amount - remaining
+    }
+
     pub fn grams(&self) -> u64 {
         self.entries
             .iter()
@@ -163,6 +184,19 @@ mod tests {
             count: 20
         }));
         assert_eq!(grid, before);
+    }
+
+    #[test]
+    fn consumption_spans_stacks() {
+        let mut grid = Grid::new(2, 2);
+        assert!(grid.insert(Stack {
+            item: ItemId::Ammo,
+            count: 80
+        }));
+        assert_eq!(grid.consume(ItemId::Ammo, 70), 70);
+        assert_eq!(grid.count(ItemId::Ammo), 10);
+        assert_eq!(grid.consume(ItemId::Ammo, 20), 10);
+        assert!(grid.entries().is_empty());
     }
 
     #[test]

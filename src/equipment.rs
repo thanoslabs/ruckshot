@@ -21,6 +21,14 @@ impl Default for Loadout {
             item: ItemId::Medkit,
             count: 2,
         });
+        storage.insert(Stack {
+            item: ItemId::Ammo,
+            count: 138,
+        });
+        storage.insert(Stack {
+            item: ItemId::Shells,
+            count: 18,
+        });
         Self {
             pack: ItemId::Scout,
             storage,
