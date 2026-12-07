@@ -1,0 +1,106 @@
+use bevy::prelude::*;
+
+use crate::{
+    controls::Player,
+    world::{Region, SIDE, TILE_SIZE, Tile},
+};
+
+#[derive(Resource)]
+pub struct ActiveRegion(Region);
+
+impl Default for ActiveRegion {
+    fn default() -> Self {
+        Self(Region::generate(42))
+    }
+}
+
+impl ActiveRegion {
+    fn tile_at(&self, point: Vec2) -> bool {
+        let tile = (point / TILE_SIZE).floor() + Vec2::splat(64.0);
+        tile.x >= 0.0 && tile.y >= 0.0 && self.0.walkable(tile.x as usize, tile.y as usize)
+    }
+
+    fn clear(&self, point: Vec2, radius: f32) -> bool {
+        [-radius, radius].into_iter().all(|x| {
+            [-radius, radius]
+                .into_iter()
+                .all(|y| self.tile_at(point + Vec2::new(x, y)))
+        })
+    }
+
+    pub fn slide(&self, start: Vec2, delta: Vec2, radius: f32) -> Vec2 {
+        let mut result = start;
+        let x = result + Vec2::new(delta.x, 0.0);
+        if self.clear(x, radius) {
+            result = x;
+        }
+        let y = result + Vec2::new(0.0, delta.y);
+        if self.clear(y, radius) {
+            result = y;
+        }
+        result
+    }
+
+    pub fn wall_hit(&self, start: Vec2, end: Vec2) -> Option<f32> {
+        let steps = (start.distance(end) / 2.0).ceil().max(1.0) as u32;
+        (0..=steps).find_map(|i| {
+            let t = i as f32 / steps as f32;
+            (!self.tile_at(start.lerp(end, t))).then_some(t)
+        })
+    }
+}
+
+pub struct WorldPlugin;
+
+impl Plugin for WorldPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<ActiveRegion>()
+            .add_systems(Startup, render)
+            .add_systems(Update, follow);
+    }
+}
+
+fn render(mut commands: Commands, region: Res<ActiveRegion>) {
+    // Merge horizontal runs to avoid one sprite per tile.
+    for y in 0..SIDE {
+        let mut x = 0;
+        while x < SIDE {
+            let tile = region.0.tiles[y * SIDE + x];
+            let start = x;
+            x += 1;
+            while x < SIDE && region.0.tiles[y * SIDE + x] == tile {
+                x += 1;
+            }
+            let color = match tile {
+                Tile::Ground => Color::srgb(0.15, 0.20, 0.18),
+                Tile::Road => Color::srgb(0.30, 0.31, 0.28),
+                Tile::Floor => Color::srgb(0.24, 0.29, 0.32),
+                Tile::Wall => Color::srgb(0.49, 0.55, 0.58),
+                Tile::Door => Color::srgb(0.38, 0.34, 0.25),
+            };
+            commands.spawn((
+                Sprite::from_color(color, Vec2::new((x - start) as f32 * TILE_SIZE, TILE_SIZE)),
+                Transform::from_xyz(
+                    ((start + x) as f32 / 2.0 - 64.0) * TILE_SIZE,
+                    (y as f32 + 0.5 - 64.0) * TILE_SIZE,
+                    -5.0,
+                ),
+            ));
+        }
+    }
+}
+
+fn follow(
+    players: Query<&Transform, (With<Player>, Without<Camera2d>)>,
+    mut cameras: Query<&mut Transform, (With<Camera2d>, Without<Player>)>,
+) {
+    let Some(player) = players.iter().next() else {
+        return;
+    };
+    for mut camera in &mut cameras {
+        if camera.translation.truncate() != player.translation.truncate() {
+            camera.translation.x = player.translation.x;
+            camera.translation.y = player.translation.y;
+        }
+    }
+}

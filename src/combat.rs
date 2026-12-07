@@ -205,6 +205,7 @@ fn projectiles(
     mut bullets: Query<(Entity, &mut Transform, &mut Projectile)>,
     mut targets: Targets,
     mut hits: EventWriter<HitResolved>,
+    world: Res<crate::world_view::ActiveRegion>,
 ) {
     let mut grid: HashMap<IVec2, Vec<Entity>> = HashMap::new();
     for (entity, transform, _, _, _, _, _) in &targets {
@@ -241,6 +242,12 @@ fn projectiles(
                 }
             }
         }
+        if let Some(wall_t) = world.wall_hit(start, end)
+            && nearest.is_none_or(|(_, t)| wall_t <= t)
+        {
+            commands.entity(entity).despawn();
+            continue;
+        }
         if let Some((target, _)) = nearest {
             if let Ok((_, _, mut health, mut defense, _, _, status)) = targets.get_mut(target) {
                 let had_shield = defense.shield > 0.0;
@@ -260,7 +267,7 @@ fn projectiles(
         }
         transform.translation = end.extend(transform.translation.z);
         bullet.lifetime -= dt;
-        if bullet.lifetime <= 0.0 || end.x.abs() > 470.0 || end.y.abs() > 260.0 {
+        if bullet.lifetime <= 0.0 {
             commands.entity(entity).despawn();
         }
     }

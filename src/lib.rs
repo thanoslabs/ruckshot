@@ -10,6 +10,8 @@ pub mod items;
 pub mod patterns;
 mod playtest;
 mod weapons;
+pub mod world;
+mod world_view;
 use controls::{ControlsPlugin, Dodge, Player};
 
 #[derive(States, Default, Debug, Clone, Copy, Eq, PartialEq, Hash)]
@@ -38,6 +40,7 @@ impl Plugin for FoundationPlugin {
                 arena::ArenaPlugin,
                 inventory_ui::InventoryPlugin,
                 playtest::PlaytestPlugin,
+                world_view::WorldPlugin,
             ))
             .add_systems(Startup, setup)
             .add_systems(OnEnter(GameState::Loading), finish_loading)
