@@ -49,7 +49,7 @@ type HudText<'w, 's> = Query<'w, 's, &'static mut Text2d, (With<Hud>, Without<Me
 type MessageText<'w, 's> = Query<'w, 's, &'static mut Text2d, (With<Message>, Without<Hud>)>;
 
 fn hud(
-    state: Res<State<GameState>>,
+    (state, seed): (Res<State<GameState>>, Res<crate::seed::SeedSelection>),
     arsenal: Res<Arsenal>,
     loadout: Res<Loadout>,
     players: Query<(&Health, &Defense), With<Player>>,
@@ -78,9 +78,17 @@ fn hud(
             }
         }
     }
+    let menu = format!(
+        "RUCKSHOT\\nSeed: {} (digits / Backspace / Delete)\\nENTER to play | E loot | M map | F gate",
+        if seed.digits.is_empty() {
+            "random"
+        } else {
+            &seed.digits
+        }
+    );
     let value = match state.get() {
         GameState::Loading => "Loading",
-        GameState::Menu => "RUCKSHOT\nPress ENTER to play\nWASD / Mouse / Space / Tab",
+        GameState::Menu => menu.as_str(),
         GameState::Playing => "",
         GameState::Paused => "PAUSED\nESC to resume",
         GameState::Victory => "ARENA CLEARED\nENTER to play again",
