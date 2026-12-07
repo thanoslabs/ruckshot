@@ -6,7 +6,7 @@ use crate::{
 };
 
 #[derive(Resource)]
-pub struct ActiveRegion(Region);
+pub struct ActiveRegion(pub(crate) Region);
 
 impl Default for ActiveRegion {
     fn default() -> Self {
@@ -80,7 +80,7 @@ pub struct Navigation {
     distances: Vec<u16>,
 }
 
-fn grid_position(point: Vec2) -> Option<(usize, usize)> {
+pub(crate) fn grid_position(point: Vec2) -> Option<(usize, usize)> {
     let tile = (point / TILE_SIZE).floor() + Vec2::splat(64.0);
     (tile.x >= 0.0 && tile.y >= 0.0 && tile.x < SIDE as f32 && tile.y < SIDE as f32)
         .then_some((tile.x as usize, tile.y as usize))

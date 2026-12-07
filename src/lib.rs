@@ -6,6 +6,7 @@ mod controls;
 pub mod equipment;
 pub mod inventory;
 mod inventory_ui;
+mod minimap;
 pub mod items;
 pub mod patterns;
 mod playtest;
@@ -41,6 +42,7 @@ impl Plugin for FoundationPlugin {
                 inventory_ui::InventoryPlugin,
                 playtest::PlaytestPlugin,
                 world_view::WorldPlugin,
+                minimap::MinimapPlugin,
             ))
             .add_systems(Startup, setup)
             .add_systems(OnEnter(GameState::Loading), finish_loading)
