@@ -47,19 +47,20 @@ impl Plugin for FoundationPlugin {
 
 fn setup(mut commands: Commands) {
     commands.spawn(Camera2d);
-    commands.spawn((
-        Player,
-        Dodge::default(),
-        combat::Health(100.0),
-        combat::Defense::starter(),
-        Sprite::from_color(Color::srgb(0.6, 0.8, 0.6), Vec2::splat(24.0)),
-    ))
-    .with_children(|parent| {
-        parent.spawn((
-            Sprite::from_color(Color::srgb(0.85, 0.9, 0.92), Vec2::new(18.0, 6.0)),
-            Transform::from_xyz(14.0, 0.0, 0.5),
-        ));
-    });
+    commands
+        .spawn((
+            Player,
+            Dodge::default(),
+            combat::Health(100.0),
+            combat::Defense::starter(),
+            Sprite::from_color(Color::srgb(0.6, 0.8, 0.6), Vec2::splat(24.0)),
+        ))
+        .with_children(|parent| {
+            parent.spawn((
+                Sprite::from_color(Color::srgb(0.85, 0.9, 0.92), Vec2::new(18.0, 6.0)),
+                Transform::from_xyz(14.0, 0.0, 0.5),
+            ));
+        });
 }
 
 fn finish_loading(mut next: ResMut<NextState<GameState>>) {

@@ -134,7 +134,10 @@ fn draw(
     ));
     commands.spawn((
         InventoryVisual,
-        Text2d::new(format!("{} | Drag items / R rotate", loadout.pack.definition().name)),
+        Text2d::new(format!(
+            "{} | Drag items / R rotate",
+            loadout.pack.definition().name
+        )),
         TextFont::from_font_size(13.0),
         Transform::from_xyz(LEFT + f32::from(w) * CELL / 2.0, TOP + 22.0, 22.0),
     ));

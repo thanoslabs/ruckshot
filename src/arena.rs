@@ -123,7 +123,14 @@ fn restart(
                 kind,
                 timer: 1.5 + index as f32 * 0.2,
             },
-            Sprite::from_color(color, [Vec2::splat(26.0), Vec2::new(32.0, 18.0), Vec2::new(18.0, 32.0)][kind]),
+            Sprite::from_color(
+                color,
+                [
+                    Vec2::splat(26.0),
+                    Vec2::new(32.0, 18.0),
+                    Vec2::new(18.0, 32.0),
+                ][kind],
+            ),
             Transform::from_translation(position.extend(0.0)),
         ));
     }
