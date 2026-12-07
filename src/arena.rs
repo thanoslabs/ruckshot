@@ -66,7 +66,7 @@ type ResetPlayer<'w, 's> = Query<
 fn restart(
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
-    mut round: ResMut<Round>,
+    (mut round, mut world): (ResMut<Round>, ResMut<crate::world_view::ActiveRegion>),
     mut arsenal: ResMut<Arsenal>,
     mut loadout: ResMut<crate::equipment::Loadout>,
     mut player: ResetPlayer,
@@ -74,6 +74,10 @@ fn restart(
 ) {
     if round.started && !round.finished && !keys.just_pressed(KeyCode::KeyT) {
         return;
+    }
+    if round.started {
+        let seed = world.seed().wrapping_add(1);
+        world.advance(seed);
     }
     for entity in &old {
         commands.entity(entity).despawn();
@@ -97,17 +101,7 @@ fn restart(
     *loadout = crate::equipment::Loadout::default();
     round.started = true;
     round.finished = false;
-    for (index, position) in [
-        Vec2::new(-280.0, 120.0),
-        Vec2::new(280.0, 120.0),
-        Vec2::new(0.0, -180.0),
-        Vec2::new(-280.0, -120.0),
-        Vec2::new(280.0, -120.0),
-        Vec2::new(0.0, 180.0),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    for (index, position) in world.encounters().into_iter().enumerate() {
         let kind = index % 3;
         let color = [
             Color::srgb(0.9, 0.3, 0.3),
@@ -169,7 +163,7 @@ fn enemy_ai(
     world: Res<crate::world_view::ActiveRegion>,
     navigation: Res<crate::world_view::Navigation>,
 ) {
-    if round.finished {
+    if !round.started || round.finished {
         return;
     }
     let Some((player_pose, mut health, dodge, mut defense)) = player.iter_mut().next() else {
@@ -181,6 +175,9 @@ fn enemy_ai(
             continue;
         }
         let delta = (player_pose.translation - pose.translation).truncate();
+        if delta.length_squared() > 640.0 * 640.0 {
+            continue;
+        }
         let direction = delta.normalize_or_zero();
         let blocked = world
             .wall_hit(
