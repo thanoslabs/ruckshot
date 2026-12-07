@@ -1,0 +1,76 @@
+name: Web build
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Rust
+        run: |
+          version=$(awk '$1 == "rust" {print $2}' .tool-versions)
+          rustup toolchain install "$version" --profile minimal
+          rustup override set "$version"
+          rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: wasm
+      - name: Install Trunk
+        run: cargo install trunk --version 0.21.14 --locked
+      - name: Build browser game
+        run: |
+          prefix=/ruckshot/
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            prefix="/ruckshot/previews/pr-${{ github.event.pull_request.number }}/"
+          fi
+          trunk build --release --public-url "$prefix"
+          git rev-parse --short HEAD > dist/version.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-build
+          path: dist
+  publish:
+    needs: wasm
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: ruckshot-pages-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: browser-build
+          path: dist
+      - name: Publish main or trusted PR preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          git clone --branch gh-pages --single-branch "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site || {
+            git init site
+            git -C site checkout --orphan gh-pages
+            git -C site remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          }
+          if [ -n "$PR" ]; then
+            dest="site/previews/pr-$PR"
+            rm -rf "$dest"
+            mkdir -p "$dest"
+          else
+            dest=site
+            find site -mindepth 1 -maxdepth 1 ! -name .git ! -name previews -exec rm -rf {} +
+          fi
+          cp -a dist/. "$dest/"
+          touch site/.nojekyll
+          git -C site config user.name github-actions
+          git -C site config user.email github-actions@github.com
+          git -C site add -A
+          git -C site diff --cached --quiet && exit 0
+          git -C site commit -m "Publish browser build $GITHUB_SHA"
+          git -C site push origin HEAD:gh-pages
