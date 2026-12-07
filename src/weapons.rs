@@ -94,7 +94,12 @@ fn sample(
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Option<Res<ButtonInput<MouseButton>>>,
     mut input: ResMut<WeaponInput>,
+    view: Res<crate::inventory_ui::InventoryView>,
 ) {
+    if view.open || keys.just_pressed(KeyCode::Tab) {
+        *input = WeaponInput::default();
+        return;
+    }
     input.fire = mouse.is_some_and(|mouse| mouse.pressed(MouseButton::Left));
     input.reload |= keys.just_pressed(KeyCode::KeyR);
     for (index, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3]
