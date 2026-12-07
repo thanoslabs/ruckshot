@@ -2,7 +2,7 @@ use bevy::prelude::*;
 
 use crate::{
     controls::Player,
-    world::{Region, SIDE, TILE_SIZE, Tile},
+    world::{Region, SIDE, TILE_SIZE, Tile, neighbors},
 };
 
 #[derive(Resource)]
@@ -50,12 +50,67 @@ impl ActiveRegion {
     }
 }
 
+#[derive(Resource, Default)]
+pub struct Navigation {
+    origin: Option<(usize, usize)>,
+    distances: Vec<u16>,
+}
+
+fn grid_position(point: Vec2) -> Option<(usize, usize)> {
+    let tile = (point / TILE_SIZE).floor() + Vec2::splat(64.0);
+    (tile.x >= 0.0 && tile.y >= 0.0 && tile.x < SIDE as f32 && tile.y < SIDE as f32)
+        .then_some((tile.x as usize, tile.y as usize))
+}
+
+impl Navigation {
+    pub fn direction(&self, start: Vec2, target: Vec2) -> Vec2 {
+        let Some((x, y)) = grid_position(start) else {
+            return Vec2::ZERO;
+        };
+        if self.origin == Some((x, y)) || self.distances.is_empty() {
+            return (target - start).normalize_or_zero();
+        }
+        let current = self.distances[y * SIDE + x];
+        let next = neighbors(x, y)
+            .into_iter()
+            .filter(|&(nx, ny)| nx < SIDE && ny < SIDE)
+            .min_by_key(|&(nx, ny)| self.distances[ny * SIDE + nx]);
+        if let Some((nx, ny)) = next
+            && self.distances[ny * SIDE + nx] < current
+        {
+            let center = (Vec2::new(nx as f32, ny as f32) - Vec2::splat(63.5)) * TILE_SIZE;
+            return (center - start).normalize_or_zero();
+        }
+        Vec2::ZERO
+    }
+}
+
+fn update_navigation(
+    region: Res<ActiveRegion>,
+    player: Query<&Transform, With<Player>>,
+    mut navigation: ResMut<Navigation>,
+) {
+    let Some(origin) = player
+        .iter()
+        .next()
+        .and_then(|pose| grid_position(pose.translation.truncate()))
+    else {
+        return;
+    };
+    if navigation.origin != Some(origin) || region.is_changed() {
+        navigation.origin = Some(origin);
+        navigation.distances = region.0.distances(origin);
+    }
+}
+
 pub struct WorldPlugin;
 
 impl Plugin for WorldPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<ActiveRegion>()
+            .init_resource::<Navigation>()
             .add_systems(Startup, render)
+            .add_systems(PreUpdate, update_navigation)
             .add_systems(Update, follow);
     }
 }

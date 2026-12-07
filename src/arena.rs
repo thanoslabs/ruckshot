@@ -167,6 +167,7 @@ fn enemy_ai(
     mut player: PlayerTarget,
     mut enemies: EnemyActors,
     world: Res<crate::world_view::ActiveRegion>,
+    navigation: Res<crate::world_view::Navigation>,
 ) {
     if round.finished {
         return;
@@ -181,11 +182,25 @@ fn enemy_ai(
         }
         let delta = (player_pose.translation - pose.translation).truncate();
         let direction = delta.normalize_or_zero();
-        if foe.kind == 0 || (foe.kind == 1 && delta.length() > 180.0) {
+        let blocked = world
+            .wall_hit(
+                pose.translation.truncate(),
+                player_pose.translation.truncate(),
+            )
+            .is_some();
+        if foe.kind == 0 || (foe.kind == 1 && (delta.length() > 180.0 || blocked)) {
+            let movement = if blocked {
+                navigation.direction(
+                    pose.translation.truncate(),
+                    player_pose.translation.truncate(),
+                )
+            } else {
+                direction
+            };
             pose.translation = world
                 .slide(
                     pose.translation.truncate(),
-                    direction * 75.0 * status.speed_factor() * dt,
+                    movement * 75.0 * status.speed_factor() * dt,
                     14.0,
                 )
                 .extend(pose.translation.z);
@@ -196,7 +211,7 @@ fn enemy_ai(
         }
         foe.timer = if foe.kind == 0 { 0.7 } else { 1.6 };
         if foe.kind == 0 {
-            if delta.length() < 30.0 && dodge.remaining <= 0.0 {
+            if !blocked && delta.length() < 30.0 && dodge.remaining <= 0.0 {
                 resolve_damage(
                     &mut health,
                     &mut defense,
@@ -208,6 +223,9 @@ fn enemy_ai(
                     },
                 );
             }
+            continue;
+        }
+        if blocked || delta.length() > 480.0 {
             continue;
         }
         let headings: Vec<_> = if foe.kind == 2 {
