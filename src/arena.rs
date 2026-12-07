@@ -72,7 +72,7 @@ fn restart(
     mut player: ResetPlayer,
     old: RoundEntities,
 ) {
-    if round.started && !keys.just_pressed(KeyCode::KeyT) {
+    if round.started && !round.finished && !keys.just_pressed(KeyCode::KeyT) {
         return;
     }
     for entity in &old {
@@ -123,7 +123,14 @@ fn restart(
                 kind,
                 timer: 1.5 + index as f32 * 0.2,
             },
-            Sprite::from_color(color, Vec2::splat(26.0)),
+            Sprite::from_color(
+                color,
+                [
+                    Vec2::splat(26.0),
+                    Vec2::new(32.0, 18.0),
+                    Vec2::new(18.0, 32.0),
+                ][kind],
+            ),
             Transform::from_translation(position.extend(0.0)),
         ));
     }
@@ -224,6 +231,7 @@ fn enemy_ai(
 fn cleanup(
     mut commands: Commands,
     mut round: ResMut<Round>,
+    mut next: ResMut<NextState<GameState>>,
     mut loadout: ResMut<crate::equipment::Loadout>,
     player: Query<(&Transform, &Health), With<Player>>,
     enemies: Query<(Entity, &Transform, &Health), With<Enemy>>,
@@ -259,6 +267,11 @@ fn cleanup(
     }
     if health.0 <= 0.0 || alive == 0 {
         round.finished = true;
+        next.set(if health.0 <= 0.0 {
+            GameState::Defeat
+        } else {
+            GameState::Victory
+        });
         bevy::log::info!("Round ended. Press T to restart.");
     }
 }

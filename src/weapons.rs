@@ -49,7 +49,7 @@ pub struct Arsenal {
     pub magazines: [u32; 3],
     pub reserve: [u32; 3],
     cooldown: f32,
-    reload: f32,
+    pub(crate) reload: f32,
 }
 
 impl Default for Arsenal {
