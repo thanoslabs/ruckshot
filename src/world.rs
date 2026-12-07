@@ -64,13 +64,26 @@ impl Region {
                         region.set(x, y, if edge { Tile::Wall } else { Tile::Floor });
                     }
                 }
-                // Divide each building into two rectangular rooms.
-                let partition = by + h / 2;
-                for x in bx + 1..bx + w - 1 {
-                    region.set(x, partition, Tile::Wall);
-                }
-                for x in bx + w / 2 - 1..=bx + w / 2 + 1 {
-                    region.set(x, partition, Tile::Door);
+                match rng.next() % 3 {
+                    0 => {}
+                    1 => {
+                        let partition = by + h / 2;
+                        for x in bx + 1..bx + w - 1 {
+                            region.set(x, partition, Tile::Wall);
+                        }
+                        for x in bx + w / 2 - 1..=bx + w / 2 + 1 {
+                            region.set(x, partition, Tile::Door);
+                        }
+                    }
+                    _ => {
+                        let partition = bx + w / 2;
+                        for y in by + 1..by + h - 1 {
+                            region.set(partition, y, Tile::Wall);
+                        }
+                        for y in by + h / 2 - 1..=by + h / 2 + 1 {
+                            region.set(partition, y, Tile::Door);
+                        }
+                    }
                 }
                 for x in bx + w / 2 - 1..=bx + w / 2 + 1 {
                     region.set(x, by, Tile::Door);
@@ -111,6 +124,26 @@ impl Region {
             }
         }
         positions
+    }
+
+    pub fn loot_sites(&self) -> Vec<(usize, usize)> {
+        let encounters = self.encounters();
+        let mut rng = Stream(self.seed ^ 0xb41c_77a9_88e2_015d);
+        let mut sites = Vec::new();
+        for by in [8, 36, 76, 104] {
+            for bx in [8, 36, 76, 104] {
+                let candidates: Vec<_> = (by..by + 18)
+                    .flat_map(|y| (bx..bx + 18).map(move |x| (x, y)))
+                    .filter(|&(x, y)| {
+                        self.tile(x, y) == Some(Tile::Floor) && !encounters.contains(&(x, y))
+                    })
+                    .collect();
+                if !candidates.is_empty() {
+                    sites.push(candidates[(rng.next() % candidates.len() as u64) as usize]);
+                }
+            }
+        }
+        sites
     }
 
     pub fn distances(&self, origin: (usize, usize)) -> Vec<u16> {
@@ -180,6 +213,20 @@ mod tests {
         assert_eq!(encounters, Region::generate(42).encounters());
         for (x, y) in encounters {
             assert_eq!(region.tile(x, y), Some(Tile::Floor));
+        }
+    }
+
+    #[test]
+    fn loot_sites_do_not_overlap_encounters() {
+        for seed in 0..64 {
+            let region = Region::generate(seed);
+            let encounters = region.encounters();
+            let sites = region.loot_sites();
+            assert_eq!(sites.len(), 16);
+            for (x, y) in sites {
+                assert_eq!(region.tile(x, y), Some(Tile::Floor));
+                assert!(!encounters.contains(&(x, y)));
+            }
         }
     }
 
