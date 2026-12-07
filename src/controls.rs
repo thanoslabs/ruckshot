@@ -61,6 +61,7 @@ fn move_player(
     time: Res<Time<Fixed>>,
     mut command: ResMut<PlayerCommand>,
     loadout: Res<crate::equipment::Loadout>,
+    world: Res<crate::world_view::ActiveRegion>,
     mut players: Query<(&mut Transform, &mut Dodge, &mut Sprite), With<Player>>,
 ) {
     let dt = time.delta_secs();
@@ -81,9 +82,9 @@ fn move_player(
         } else {
             command.movement * 180.0 * loadout.movement_factor()
         };
-        transform.translation += (velocity * dt).extend(0.0);
-        transform.translation.x = transform.translation.x.clamp(-440.0, 440.0);
-        transform.translation.y = transform.translation.y.clamp(-230.0, 230.0);
+        transform.translation = world
+            .slide(transform.translation.truncate(), velocity * dt, 12.0)
+            .extend(transform.translation.z);
         dodge.remaining = (dodge.remaining - dt).max(0.0);
         sprite.color = if rolling {
             Color::srgb(0.9, 0.95, 1.0)

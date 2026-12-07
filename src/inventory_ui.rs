@@ -60,6 +60,8 @@ fn interact(
     let Ok(world) = camera.viewport_to_world_2d(transform, cursor) else {
         return;
     };
+    let center = transform.translation().truncate();
+    let world = world - center;
     let x = ((world.x - LEFT) / CELL).floor();
     let y = ((TOP - world.y) / CELL).floor();
     let (w, h) = loadout.storage.dimensions();
@@ -109,8 +111,12 @@ fn draw(
     loadout: Res<Loadout>,
     old: Query<Entity, With<InventoryVisual>>,
     state: Res<State<GameState>>,
+    camera: Query<Ref<Transform>, With<Camera2d>>,
 ) {
-    if !view.is_changed() && !loadout.is_changed() && !state.is_changed() {
+    let Some(camera) = camera.iter().next() else {
+        return;
+    };
+    if !view.is_changed() && !loadout.is_changed() && !state.is_changed() && !camera.is_changed() {
         return;
     }
     for entity in &old {
@@ -127,8 +133,8 @@ fn draw(
             Vec2::new(f32::from(w) * CELL + 24.0, f32::from(h) * CELL + 64.0),
         ),
         Transform::from_xyz(
-            LEFT + f32::from(w) * CELL / 2.0,
-            TOP - f32::from(h) * CELL / 2.0 + 8.0,
+            camera.translation.x + LEFT + f32::from(w) * CELL / 2.0,
+            camera.translation.y + TOP - f32::from(h) * CELL / 2.0 + 8.0,
             19.0,
         ),
     ));
@@ -139,7 +145,7 @@ fn draw(
             loadout.pack.definition().name
         )),
         TextFont::from_font_size(13.0),
-        Transform::from_xyz(LEFT + f32::from(w) * CELL / 2.0, TOP + 22.0, 22.0),
+        Transform::from_xyz(camera.translation.x + LEFT + f32::from(w) * CELL / 2.0, camera.translation.y + TOP + 22.0, 22.0),
     ));
     for y in 0..h {
         for x in 0..w {
@@ -147,8 +153,8 @@ fn draw(
                 InventoryVisual,
                 Sprite::from_color(Color::srgb(0.15, 0.19, 0.24), Vec2::splat(CELL - 2.0)),
                 Transform::from_xyz(
-                    LEFT + (f32::from(x) + 0.5) * CELL,
-                    TOP - (f32::from(y) + 0.5) * CELL,
+                    camera.translation.x + LEFT + (f32::from(x) + 0.5) * CELL,
+                    camera.translation.y + TOP - (f32::from(y) + 0.5) * CELL,
                     20.0,
                 ),
             ));
@@ -165,8 +171,8 @@ fn draw(
                 InventoryVisual,
                 Sprite::from_color(color, Vec2::splat(CELL - 5.0)),
                 Transform::from_xyz(
-                    LEFT + (f32::from(p.x + dx) + 0.5) * CELL,
-                    TOP - (f32::from(p.y + dy) + 0.5) * CELL,
+                    camera.translation.x + LEFT + (f32::from(p.x + dx) + 0.5) * CELL,
+                    camera.translation.y + TOP - (f32::from(p.y + dy) + 0.5) * CELL,
                     21.0,
                 ),
             ));
@@ -180,8 +186,8 @@ fn draw(
             )),
             TextFont::from_font_size(11.0),
             Transform::from_xyz(
-                LEFT + (f32::from(p.x) + 0.5) * CELL,
-                TOP - (f32::from(p.y) + 0.5) * CELL,
+                camera.translation.x + LEFT + (f32::from(p.x) + 0.5) * CELL,
+                camera.translation.y + TOP - (f32::from(p.y) + 0.5) * CELL,
                 22.0,
             ),
         ));
@@ -203,8 +209,8 @@ fn draw(
                 InventoryVisual,
                 Sprite::from_color(color, Vec2::splat(CELL - 6.0)),
                 Transform::from_xyz(
-                    LEFT + (f32::from(x) + f32::from(dx) + 0.5) * CELL,
-                    TOP - (f32::from(y) + f32::from(dy) + 0.5) * CELL,
+                    camera.translation.x + LEFT + (f32::from(x) + f32::from(dx) + 0.5) * CELL,
+                    camera.translation.y + TOP - (f32::from(y) + f32::from(dy) + 0.5) * CELL,
                     23.0,
                 ),
             ));
