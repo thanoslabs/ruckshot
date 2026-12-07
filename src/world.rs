@@ -96,6 +96,23 @@ impl Region {
         self.tile(x, y).is_some_and(|tile| tile != Tile::Wall)
     }
 
+    pub fn encounters(&self) -> Vec<(usize, usize)> {
+        let mut rng = Stream(self.seed ^ 0xa34f_1259_91ce_44b7);
+        let mut positions = Vec::new();
+        for by in [8, 36, 76, 104] {
+            for bx in [8, 36, 76, 104] {
+                let candidates: Vec<_> = (by..by + 18)
+                    .flat_map(|y| (bx..bx + 18).map(move |x| (x, y)))
+                    .filter(|&(x, y)| self.tile(x, y) == Some(Tile::Floor))
+                    .collect();
+                if !candidates.is_empty() {
+                    positions.push(candidates[(rng.next() % candidates.len() as u64) as usize]);
+                }
+            }
+        }
+        positions
+    }
+
     pub fn distances(&self, origin: (usize, usize)) -> Vec<u16> {
         let mut distances = vec![u16::MAX; SIDE * SIDE];
         if !self.walkable(origin.0, origin.1) {
@@ -153,6 +170,17 @@ mod tests {
     fn deterministic_and_varied() {
         assert_eq!(Region::generate(42), Region::generate(42));
         assert_ne!(Region::generate(42).tiles, Region::generate(43).tiles);
+    }
+
+    #[test]
+    fn encounters_are_deterministic_and_on_floors() {
+        let region = Region::generate(42);
+        let encounters = region.encounters();
+        assert_eq!(encounters.len(), 16);
+        assert_eq!(encounters, Region::generate(42).encounters());
+        for (x, y) in encounters {
+            assert_eq!(region.tile(x, y), Some(Tile::Floor));
+        }
     }
 
     #[test]
