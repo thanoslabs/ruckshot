@@ -13,6 +13,7 @@ pub mod items;
 pub mod patterns;
 mod playtest;
 mod seed;
+mod stash;
 mod weapons;
 pub mod world;
 mod world_view;
@@ -38,6 +39,7 @@ impl Plugin for FoundationPlugin {
             .init_resource::<extraction::Extraction>()
             .init_resource::<expedition::Expedition>()
             .init_resource::<seed::SeedSelection>()
+            .init_resource::<stash::Stash>()
             .insert_resource(Time::<Fixed>::from_hz(60.0))
             .insert_resource(ClearColor(Color::srgb(0.08, 0.10, 0.13)))
             .add_plugins((
@@ -50,7 +52,10 @@ impl Plugin for FoundationPlugin {
                 world_view::WorldPlugin,
                 minimap::MinimapPlugin,
             ))
-            .add_systems(Startup, setup)
+            .add_systems(Startup, (setup, stash::restore))
+            .add_systems(OnEnter(GameState::Victory), stash::bank)
+            .add_systems(OnEnter(GameState::Defeat), stash::lose)
+            .add_systems(Update, stash::prepare.run_if(in_state(GameState::Menu)))
             .add_systems(OnEnter(GameState::Loading), finish_loading)
             .add_systems(Update, state_controls)
             .add_systems(Update, expedition::elapsed.run_if(in_state(GameState::Playing)))

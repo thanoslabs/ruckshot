@@ -84,7 +84,6 @@ fn restart(
         Res<crate::seed::SeedSelection>,
     ),
     mut arsenal: ResMut<Arsenal>,
-    mut loadout: ResMut<crate::equipment::Loadout>,
     mut player: ResetPlayer,
     old: RoundEntities,
 ) {
@@ -107,7 +106,7 @@ fn restart(
     }
     spawn_region(&mut commands, &world);
     *arsenal = Arsenal::default();
-    *loadout = crate::equipment::Loadout::default();
+
     round.started = true;
     round.finished = false;
 }
