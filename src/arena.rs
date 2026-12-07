@@ -252,8 +252,7 @@ fn cleanup(
         ));
     }
     for (entity, drop_pose, drop) in &drops {
-        if pose.translation.distance(drop_pose.translation) < 25.0
-            && loadout.storage.insert(drop.0)
+        if pose.translation.distance(drop_pose.translation) < 25.0 && loadout.storage.insert(drop.0)
         {
             commands.entity(entity).despawn();
         }

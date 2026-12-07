@@ -54,7 +54,13 @@ impl ItemId {
         let d = self.definition();
         (0..d.height)
             .flat_map(|y| {
-                (0..d.width).map(move |x| if rotated { (d.height - 1 - y, x) } else { (x, y) })
+                (0..d.width).map(move |x| {
+                    if rotated {
+                        (d.height - 1 - y, x)
+                    } else {
+                        (x, y)
+                    }
+                })
             })
             .collect()
     }
@@ -72,7 +78,10 @@ mod tests {
 
     #[test]
     fn footprints_rotate() {
-        assert_eq!(ItemId::Shotgun.cells(true), vec![(0, 0), (0, 1), (0, 2), (0, 3)]);
+        assert_eq!(
+            ItemId::Shotgun.cells(true),
+            vec![(0, 0), (0, 1), (0, 2), (0, 3)]
+        );
         assert_eq!(ItemId::Scrap.cells(false), vec![(0, 0)]);
     }
 }

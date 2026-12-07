@@ -40,10 +40,15 @@ impl Grid {
                 && y < u16::from(self.height)
                 && !self.entries.iter().enumerate().any(|(i, other)| {
                     Some(i) != ignore
-                        && other.stack.item.cells(other.rotated).into_iter().any(|(a, b)| {
-                            x == u16::from(other.x) + u16::from(a)
-                                && y == u16::from(other.y) + u16::from(b)
-                        })
+                        && other
+                            .stack
+                            .item
+                            .cells(other.rotated)
+                            .into_iter()
+                            .any(|(a, b)| {
+                                x == u16::from(other.x) + u16::from(a)
+                                    && y == u16::from(other.y) + u16::from(b)
+                            })
                 })
         })
     }
@@ -87,7 +92,10 @@ impl Grid {
                 for x in 0..next.width {
                     for rotated in [false, true] {
                         let p = Placement {
-                            stack: Stack { item: stack.item, count },
+                            stack: Stack {
+                                item: stack.item,
+                                count,
+                            },
                             x,
                             y,
                             rotated,
@@ -121,9 +129,10 @@ impl Grid {
     }
 
     pub fn grams(&self) -> u64 {
-        self.entries.iter().map(|p| {
-            u64::from(p.stack.count) * u64::from(p.stack.item.definition().grams)
-        }).sum()
+        self.entries
+            .iter()
+            .map(|p| u64::from(p.stack.count) * u64::from(p.stack.item.definition().grams))
+            .sum()
     }
 }
 
@@ -144,16 +153,25 @@ mod tests {
     #[test]
     fn failed_insert_is_atomic() {
         let mut grid = Grid::new(1, 1);
-        assert!(grid.insert(Stack { item: ItemId::Ammo, count: 50 }));
+        assert!(grid.insert(Stack {
+            item: ItemId::Ammo,
+            count: 50
+        }));
         let before = grid.clone();
-        assert!(!grid.insert(Stack { item: ItemId::Ammo, count: 20 }));
+        assert!(!grid.insert(Stack {
+            item: ItemId::Ammo,
+            count: 20
+        }));
         assert_eq!(grid, before);
     }
 
     #[test]
     fn rotates_to_fit() {
         let mut grid = Grid::new(1, 4);
-        assert!(grid.insert(Stack { item: ItemId::Shotgun, count: 1 }));
+        assert!(grid.insert(Stack {
+            item: ItemId::Shotgun,
+            count: 1
+        }));
         assert!(grid.entries()[0].rotated);
         assert!(!grid.relocate(0, 0, 0, false));
     }

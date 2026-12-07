@@ -18,7 +18,9 @@ impl Plugin for InventoryPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<InventoryView>().add_systems(
             Update,
-            (interact, draw).chain().run_if(in_state(GameState::Playing)),
+            (interact, draw)
+                .chain()
+                .run_if(in_state(GameState::Playing)),
         );
     }
 }
@@ -72,9 +74,12 @@ fn interact(
         return;
     }
     for (index, p) in loadout.storage.entries().iter().enumerate() {
-        if p.stack.item.cells(p.rotated).iter().any(|(dx, dy)| {
-            p.x + dx == x && p.y + dy == y
-        }) {
+        if p.stack
+            .item
+            .cells(p.rotated)
+            .iter()
+            .any(|(dx, dy)| p.x + dx == x && p.y + dy == y)
+        {
             view.selected = Some(index);
             view.rotated = p.rotated;
             break;
@@ -130,7 +135,11 @@ fn draw(
         }
         commands.spawn((
             InventoryVisual,
-            Text2d::new(format!("{} x{}", p.stack.item.definition().name, p.stack.count)),
+            Text2d::new(format!(
+                "{} x{}",
+                p.stack.item.definition().name,
+                p.stack.count
+            )),
             TextFont::from_font_size(11.0),
             Transform::from_xyz(
                 LEFT + (f32::from(p.x) + 0.5) * CELL,
