@@ -17,9 +17,7 @@ impl Default for ActiveRegion {
 impl ActiveRegion {
     fn tile_at(&self, point: Vec2) -> bool {
         let tile = (point / TILE_SIZE).floor() + Vec2::splat(64.0);
-        tile.x >= 0.0
-            && tile.y >= 0.0
-            && self.0.walkable(tile.x as usize, tile.y as usize)
+        tile.x >= 0.0 && tile.y >= 0.0 && self.0.walkable(tile.x as usize, tile.y as usize)
     }
 
     fn clear(&self, point: Vec2, radius: f32) -> bool {

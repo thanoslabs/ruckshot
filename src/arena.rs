@@ -183,7 +183,11 @@ fn enemy_ai(
         let direction = delta.normalize_or_zero();
         if foe.kind == 0 || (foe.kind == 1 && delta.length() > 180.0) {
             pose.translation = world
-                .slide(pose.translation.truncate(), direction * 75.0 * status.speed_factor() * dt, 14.0)
+                .slide(
+                    pose.translation.truncate(),
+                    direction * 75.0 * status.speed_factor() * dt,
+                    14.0,
+                )
                 .extend(pose.translation.z);
         }
         foe.timer -= dt;

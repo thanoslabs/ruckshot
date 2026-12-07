@@ -23,7 +23,10 @@ impl Plugin for PlaytestPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, setup)
             .add_systems(Update, (hud, feedback, animate_numbers))
-            .add_systems(PostUpdate, anchor_text.before(bevy::transform::TransformSystem::TransformPropagate));
+            .add_systems(
+                PostUpdate,
+                anchor_text.before(bevy::transform::TransformSystem::TransformPropagate),
+            );
     }
 }
 

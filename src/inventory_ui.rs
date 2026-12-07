@@ -145,7 +145,11 @@ fn draw(
             loadout.pack.definition().name
         )),
         TextFont::from_font_size(13.0),
-        Transform::from_xyz(camera.translation.x + LEFT + f32::from(w) * CELL / 2.0, camera.translation.y + TOP + 22.0, 22.0),
+        Transform::from_xyz(
+            camera.translation.x + LEFT + f32::from(w) * CELL / 2.0,
+            camera.translation.y + TOP + 22.0,
+            22.0,
+        ),
     ));
     for y in 0..h {
         for x in 0..w {
