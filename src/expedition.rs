@@ -5,6 +5,7 @@ pub struct Expedition {
     pub seconds: f32,
     pub kills: u32,
     pub regions: u32,
+    pub recovered: u32,
 }
 
 impl Default for Expedition {
@@ -13,6 +14,7 @@ impl Default for Expedition {
             seconds: 0.0,
             kills: 0,
             regions: 1,
+            recovered: 0,
         }
     }
 }
