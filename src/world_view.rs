@@ -2,7 +2,7 @@ use bevy::prelude::*;
 
 use crate::{
     controls::Player,
-    world::{Region, SIDE, TILE_SIZE, Tile},
+    world::{Region, SIDE, TILE_SIZE, Tile, neighbors},
 };
 
 #[derive(Resource)]
@@ -15,6 +15,22 @@ impl Default for ActiveRegion {
 }
 
 impl ActiveRegion {
+    pub fn encounters(&self) -> Vec<Vec2> {
+        self.0
+            .encounters()
+            .into_iter()
+            .map(|(x, y)| (Vec2::new(x as f32, y as f32) - Vec2::splat(63.5)) * TILE_SIZE)
+            .collect()
+    }
+
+    pub fn advance(&mut self, seed: u64) {
+        self.0 = Region::generate(seed);
+    }
+
+    pub fn seed(&self) -> u64 {
+        self.0.seed
+    }
+
     fn tile_at(&self, point: Vec2) -> bool {
         let tile = (point / TILE_SIZE).floor() + Vec2::splat(64.0);
         tile.x >= 0.0 && tile.y >= 0.0 && self.0.walkable(tile.x as usize, tile.y as usize)
@@ -50,17 +66,82 @@ impl ActiveRegion {
     }
 }
 
+#[derive(Resource, Default)]
+pub struct Navigation {
+    origin: Option<(usize, usize)>,
+    distances: Vec<u16>,
+}
+
+fn grid_position(point: Vec2) -> Option<(usize, usize)> {
+    let tile = (point / TILE_SIZE).floor() + Vec2::splat(64.0);
+    (tile.x >= 0.0 && tile.y >= 0.0 && tile.x < SIDE as f32 && tile.y < SIDE as f32)
+        .then_some((tile.x as usize, tile.y as usize))
+}
+
+impl Navigation {
+    pub fn direction(&self, start: Vec2, target: Vec2) -> Vec2 {
+        let Some((x, y)) = grid_position(start) else {
+            return Vec2::ZERO;
+        };
+        if self.origin == Some((x, y)) || self.distances.is_empty() {
+            return (target - start).normalize_or_zero();
+        }
+        let current = self.distances[y * SIDE + x];
+        let next = neighbors(x, y)
+            .into_iter()
+            .filter(|&(nx, ny)| nx < SIDE && ny < SIDE)
+            .min_by_key(|&(nx, ny)| self.distances[ny * SIDE + nx]);
+        if let Some((nx, ny)) = next
+            && self.distances[ny * SIDE + nx] < current
+        {
+            let center = (Vec2::new(nx as f32, ny as f32) - Vec2::splat(63.5)) * TILE_SIZE;
+            return (center - start).normalize_or_zero();
+        }
+        Vec2::ZERO
+    }
+}
+
+fn update_navigation(
+    region: Res<ActiveRegion>,
+    player: Query<&Transform, With<Player>>,
+    mut navigation: ResMut<Navigation>,
+) {
+    let Some(origin) = player
+        .iter()
+        .next()
+        .and_then(|pose| grid_position(pose.translation.truncate()))
+    else {
+        return;
+    };
+    if navigation.origin != Some(origin) || region.is_changed() {
+        navigation.origin = Some(origin);
+        navigation.distances = region.0.distances(origin);
+    }
+}
+
+#[derive(Component)]
+struct RegionVisual;
+
 pub struct WorldPlugin;
 
 impl Plugin for WorldPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<ActiveRegion>()
-            .add_systems(Startup, render)
+            .init_resource::<Navigation>()
+            .add_systems(PostUpdate, render.run_if(resource_changed::<ActiveRegion>))
+            .add_systems(PreUpdate, update_navigation)
             .add_systems(Update, follow);
     }
 }
 
-fn render(mut commands: Commands, region: Res<ActiveRegion>) {
+fn render(
+    mut commands: Commands,
+    region: Res<ActiveRegion>,
+    old: Query<Entity, With<RegionVisual>>,
+) {
+    for entity in &old {
+        commands.entity(entity).despawn();
+    }
     // Merge horizontal runs to avoid one sprite per tile.
     for y in 0..SIDE {
         let mut x = 0;
@@ -79,6 +160,7 @@ fn render(mut commands: Commands, region: Res<ActiveRegion>) {
                 Tile::Door => Color::srgb(0.38, 0.34, 0.25),
             };
             commands.spawn((
+                RegionVisual,
                 Sprite::from_color(color, Vec2::new((x - start) as f32 * TILE_SIZE, TILE_SIZE)),
                 Transform::from_xyz(
                     ((start + x) as f32 / 2.0 - 64.0) * TILE_SIZE,

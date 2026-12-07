@@ -64,6 +64,14 @@ impl Region {
                         region.set(x, y, if edge { Tile::Wall } else { Tile::Floor });
                     }
                 }
+                // Divide each building into two rectangular rooms.
+                let partition = by + h / 2;
+                for x in bx + 1..bx + w - 1 {
+                    region.set(x, partition, Tile::Wall);
+                }
+                for x in bx + w / 2 - 1..=bx + w / 2 + 1 {
+                    region.set(x, partition, Tile::Door);
+                }
                 for x in bx + w / 2 - 1..=bx + w / 2 + 1 {
                     region.set(x, by, Tile::Door);
                     region.set(x, by + h - 1, Tile::Door);
@@ -88,6 +96,42 @@ impl Region {
         self.tile(x, y).is_some_and(|tile| tile != Tile::Wall)
     }
 
+    pub fn encounters(&self) -> Vec<(usize, usize)> {
+        let mut rng = Stream(self.seed ^ 0xa34f_1259_91ce_44b7);
+        let mut positions = Vec::new();
+        for by in [8, 36, 76, 104] {
+            for bx in [8, 36, 76, 104] {
+                let candidates: Vec<_> = (by..by + 18)
+                    .flat_map(|y| (bx..bx + 18).map(move |x| (x, y)))
+                    .filter(|&(x, y)| self.tile(x, y) == Some(Tile::Floor))
+                    .collect();
+                if !candidates.is_empty() {
+                    positions.push(candidates[(rng.next() % candidates.len() as u64) as usize]);
+                }
+            }
+        }
+        positions
+    }
+
+    pub fn distances(&self, origin: (usize, usize)) -> Vec<u16> {
+        let mut distances = vec![u16::MAX; SIDE * SIDE];
+        if !self.walkable(origin.0, origin.1) {
+            return distances;
+        }
+        let mut queue = VecDeque::from([origin]);
+        distances[origin.1 * SIDE + origin.0] = 0;
+        while let Some((x, y)) = queue.pop_front() {
+            let distance = distances[y * SIDE + x] + 1;
+            for (nx, ny) in neighbors(x, y) {
+                if self.walkable(nx, ny) && distances[ny * SIDE + nx] == u16::MAX {
+                    distances[ny * SIDE + nx] = distance;
+                    queue.push_back((nx, ny));
+                }
+            }
+        }
+        distances
+    }
+
     pub fn reachable(&self) -> Vec<bool> {
         let mut seen = vec![false; SIDE * SIDE];
         let mut queue = VecDeque::from([self.insertion]);
@@ -109,6 +153,15 @@ impl Region {
     }
 }
 
+pub fn neighbors(x: usize, y: usize) -> [(usize, usize); 4] {
+    [
+        (x.wrapping_sub(1), y),
+        (x + 1, y),
+        (x, y.wrapping_sub(1)),
+        (x, y + 1),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,6 +170,27 @@ mod tests {
     fn deterministic_and_varied() {
         assert_eq!(Region::generate(42), Region::generate(42));
         assert_ne!(Region::generate(42).tiles, Region::generate(43).tiles);
+    }
+
+    #[test]
+    fn encounters_are_deterministic_and_on_floors() {
+        let region = Region::generate(42);
+        let encounters = region.encounters();
+        assert_eq!(encounters.len(), 16);
+        assert_eq!(encounters, Region::generate(42).encounters());
+        for (x, y) in encounters {
+            assert_eq!(region.tile(x, y), Some(Tile::Floor));
+        }
+    }
+
+    #[test]
+    fn navigation_distances_respect_walls() {
+        let region = Region::generate(42);
+        let distances = region.distances(region.insertion);
+        assert_eq!(distances[64 * SIDE + 64], 0);
+        assert_eq!(distances[64 * SIDE + 65], 1);
+        assert_eq!(distances[0], u16::MAX);
+        assert_ne!(distances[120 * SIDE + 64], u16::MAX);
     }
 
     #[test]

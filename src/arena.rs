@@ -66,7 +66,7 @@ type ResetPlayer<'w, 's> = Query<
 fn restart(
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
-    mut round: ResMut<Round>,
+    (mut round, mut world): (ResMut<Round>, ResMut<crate::world_view::ActiveRegion>),
     mut arsenal: ResMut<Arsenal>,
     mut loadout: ResMut<crate::equipment::Loadout>,
     mut player: ResetPlayer,
@@ -74,6 +74,10 @@ fn restart(
 ) {
     if round.started && !round.finished && !keys.just_pressed(KeyCode::KeyT) {
         return;
+    }
+    if round.started {
+        let seed = world.seed().wrapping_add(1);
+        world.advance(seed);
     }
     for entity in &old {
         commands.entity(entity).despawn();
@@ -97,17 +101,7 @@ fn restart(
     *loadout = crate::equipment::Loadout::default();
     round.started = true;
     round.finished = false;
-    for (index, position) in [
-        Vec2::new(-280.0, 120.0),
-        Vec2::new(280.0, 120.0),
-        Vec2::new(0.0, -180.0),
-        Vec2::new(-280.0, -120.0),
-        Vec2::new(280.0, -120.0),
-        Vec2::new(0.0, 180.0),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    for (index, position) in world.encounters().into_iter().enumerate() {
         let kind = index % 3;
         let color = [
             Color::srgb(0.9, 0.3, 0.3),
@@ -167,8 +161,9 @@ fn enemy_ai(
     mut player: PlayerTarget,
     mut enemies: EnemyActors,
     world: Res<crate::world_view::ActiveRegion>,
+    navigation: Res<crate::world_view::Navigation>,
 ) {
-    if round.finished {
+    if !round.started || round.finished {
         return;
     }
     let Some((player_pose, mut health, dodge, mut defense)) = player.iter_mut().next() else {
@@ -180,12 +175,29 @@ fn enemy_ai(
             continue;
         }
         let delta = (player_pose.translation - pose.translation).truncate();
+        if delta.length_squared() > 640.0 * 640.0 {
+            continue;
+        }
         let direction = delta.normalize_or_zero();
-        if foe.kind == 0 || (foe.kind == 1 && delta.length() > 180.0) {
+        let blocked = world
+            .wall_hit(
+                pose.translation.truncate(),
+                player_pose.translation.truncate(),
+            )
+            .is_some();
+        if foe.kind == 0 || (foe.kind == 1 && (delta.length() > 180.0 || blocked)) {
+            let movement = if blocked {
+                navigation.direction(
+                    pose.translation.truncate(),
+                    player_pose.translation.truncate(),
+                )
+            } else {
+                direction
+            };
             pose.translation = world
                 .slide(
                     pose.translation.truncate(),
-                    direction * 75.0 * status.speed_factor() * dt,
+                    movement * 75.0 * status.speed_factor() * dt,
                     14.0,
                 )
                 .extend(pose.translation.z);
@@ -196,7 +208,7 @@ fn enemy_ai(
         }
         foe.timer = if foe.kind == 0 { 0.7 } else { 1.6 };
         if foe.kind == 0 {
-            if delta.length() < 30.0 && dodge.remaining <= 0.0 {
+            if !blocked && delta.length() < 30.0 && dodge.remaining <= 0.0 {
                 resolve_damage(
                     &mut health,
                     &mut defense,
@@ -208,6 +220,9 @@ fn enemy_ai(
                     },
                 );
             }
+            continue;
+        }
+        if blocked || delta.length() > 480.0 {
             continue;
         }
         let headings: Vec<_> = if foe.kind == 2 {
