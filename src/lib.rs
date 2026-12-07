@@ -4,6 +4,7 @@ mod arena;
 pub mod combat;
 mod controls;
 pub mod equipment;
+mod extraction;
 pub mod inventory;
 mod inventory_ui;
 mod minimap;
@@ -33,6 +34,7 @@ impl Plugin for FoundationPlugin {
     fn build(&self, app: &mut App) {
         app.init_state::<GameState>()
             .init_resource::<equipment::Loadout>()
+            .init_resource::<extraction::Extraction>()
             .init_resource::<seed::SeedSelection>()
             .insert_resource(Time::<Fixed>::from_hz(60.0))
             .insert_resource(ClearColor(Color::srgb(0.08, 0.10, 0.13)))

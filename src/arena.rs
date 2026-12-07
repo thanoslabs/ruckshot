@@ -42,7 +42,7 @@ impl Plugin for ArenaPlugin {
             )
             .add_systems(
                 FixedUpdate,
-                (enemy_ai, cleanup)
+                (enemy_ai, cleanup, crate::extraction::tick)
                     .chain()
                     .run_if(in_state(GameState::Playing)),
             );
@@ -91,6 +91,7 @@ fn restart(
         return;
     }
     world.advance(seed.choose());
+    commands.insert_resource(crate::extraction::Extraction::default());
     round.previous = None;
     round.depth = 0;
     for entity in &old {
