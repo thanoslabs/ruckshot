@@ -126,10 +126,16 @@ fn animate_numbers(
     }
 }
 
-fn anchor_text(
-    camera: Query<&Transform, (With<Camera2d>, Without<Hud>, Without<Message>)>,
-    mut text: Query<(&mut Transform, Option<&Hud>), Or<(With<Hud>, With<Message>)>>,
-) {
+type AnchorCamera<'w, 's> =
+    Query<'w, 's, &'static Transform, (With<Camera2d>, Without<Hud>, Without<Message>)>;
+type AnchoredText<'w, 's> = Query<
+    'w,
+    's,
+    (&'static mut Transform, Option<&'static Hud>),
+    Or<(With<Hud>, With<Message>)>,
+>;
+
+fn anchor_text(camera: AnchorCamera, mut text: AnchoredText) {
     let Some(camera) = camera.iter().next() else {
         return;
     };
