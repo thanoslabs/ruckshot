@@ -10,6 +10,7 @@ pub mod items;
 pub mod patterns;
 mod playtest;
 mod weapons;
+pub mod world;
 use controls::{ControlsPlugin, Dodge, Player};
 
 #[derive(States, Default, Debug, Clone, Copy, Eq, PartialEq, Hash)]

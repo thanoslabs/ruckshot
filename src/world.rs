@@ -1,0 +1,133 @@
+//! Deterministic orthogonal region layout, independent of rendering.
+use std::collections::VecDeque;
+
+pub const SIDE: usize = 128;
+pub const TILE_SIZE: f32 = 32.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tile {
+    Ground,
+    Road,
+    Floor,
+    Wall,
+    Door,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Region {
+    pub seed: u64,
+    pub tiles: Vec<Tile>,
+    pub insertion: (usize, usize),
+    pub exit: (usize, usize),
+}
+
+struct Stream(u64);
+
+impl Stream {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e3779b97f4a7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+        z ^ (z >> 31)
+    }
+}
+
+impl Region {
+    pub fn generate(seed: u64) -> Self {
+        let mut rng = Stream(seed);
+        let mut region = Self {
+            seed,
+            tiles: vec![Tile::Ground; SIDE * SIDE],
+            insertion: (64, 64),
+            exit: (64, 120),
+        };
+        for i in 0..SIDE {
+            region.set(i, 0, Tile::Wall);
+            region.set(i, SIDE - 1, Tile::Wall);
+            region.set(0, i, Tile::Wall);
+            region.set(SIDE - 1, i, Tile::Wall);
+        }
+        for i in 1..SIDE - 1 {
+            for offset in 62..=66 {
+                region.set(i, offset, Tile::Road);
+                region.set(offset, i, Tile::Road);
+            }
+        }
+        for by in [8, 36, 76, 104] {
+            for bx in [8, 36, 76, 104] {
+                let w = 10 + (rng.next() % 9) as usize;
+                let h = 10 + (rng.next() % 9) as usize;
+                for y in by..by + h {
+                    for x in bx..bx + w {
+                        let edge = x == bx || y == by || x == bx + w - 1 || y == by + h - 1;
+                        region.set(x, y, if edge { Tile::Wall } else { Tile::Floor });
+                    }
+                }
+                for x in bx + w / 2 - 1..=bx + w / 2 + 1 {
+                    region.set(x, by, Tile::Door);
+                    region.set(x, by + h - 1, Tile::Door);
+                }
+            }
+        }
+        region
+    }
+
+    fn set(&mut self, x: usize, y: usize, tile: Tile) {
+        self.tiles[y * SIDE + x] = tile;
+    }
+
+    pub fn tile(&self, x: usize, y: usize) -> Option<Tile> {
+        if x >= SIDE || y >= SIDE {
+            return None;
+        }
+        Some(self.tiles[y * SIDE + x])
+    }
+
+    pub fn walkable(&self, x: usize, y: usize) -> bool {
+        self.tile(x, y).is_some_and(|tile| tile != Tile::Wall)
+    }
+
+    pub fn reachable(&self) -> Vec<bool> {
+        let mut seen = vec![false; SIDE * SIDE];
+        let mut queue = VecDeque::from([self.insertion]);
+        seen[self.insertion.1 * SIDE + self.insertion.0] = true;
+        while let Some((x, y)) = queue.pop_front() {
+            for (nx, ny) in [
+                (x.wrapping_sub(1), y),
+                (x + 1, y),
+                (x, y.wrapping_sub(1)),
+                (x, y + 1),
+            ] {
+                if self.walkable(nx, ny) && !seen[ny * SIDE + nx] {
+                    seen[ny * SIDE + nx] = true;
+                    queue.push_back((nx, ny));
+                }
+            }
+        }
+        seen
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deterministic_and_varied() {
+        assert_eq!(Region::generate(42), Region::generate(42));
+        assert_ne!(Region::generate(42).tiles, Region::generate(43).tiles);
+    }
+
+    #[test]
+    fn every_walkable_tile_is_connected() {
+        for seed in 0..64 {
+            let region = Region::generate(seed);
+            let seen = region.reachable();
+            assert!(seen[region.exit.1 * SIDE + region.exit.0]);
+            for (index, tile) in region.tiles.iter().enumerate() {
+                assert_eq!(seen[index], *tile != Tile::Wall);
+            }
+        }
+    }
+}
