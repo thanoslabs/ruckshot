@@ -22,35 +22,12 @@ struct DamageNumber(f32);
 impl Plugin for PlaytestPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, setup)
-            .add_systems(Update, (hud, feedback, animate_numbers));
+            .add_systems(Update, (hud, feedback, animate_numbers))
+            .add_systems(PostUpdate, anchor_text.before(bevy::transform::TransformSystem::TransformPropagate));
     }
 }
 
 fn setup(mut commands: Commands) {
-    for x in -11..=11 {
-        commands.spawn((
-            Sprite::from_color(Color::srgb(0.13, 0.17, 0.20), Vec2::new(1.0, 460.0)),
-            Transform::from_xyz(x as f32 * 40.0, 0.0, -5.0),
-        ));
-    }
-    for y in -5..=5 {
-        commands.spawn((
-            Sprite::from_color(Color::srgb(0.13, 0.17, 0.20), Vec2::new(880.0, 1.0)),
-            Transform::from_xyz(0.0, y as f32 * 40.0, -5.0),
-        ));
-    }
-    for y in [-230.0, 230.0] {
-        commands.spawn((
-            Sprite::from_color(Color::srgb(0.36, 0.44, 0.49), Vec2::new(880.0, 2.0)),
-            Transform::from_xyz(0.0, y, -4.0),
-        ));
-    }
-    for x in [-440.0, 440.0] {
-        commands.spawn((
-            Sprite::from_color(Color::srgb(0.36, 0.44, 0.49), Vec2::new(2.0, 460.0)),
-            Transform::from_xyz(x, 0.0, -4.0),
-        ));
-    }
     commands.spawn((
         Hud,
         Text2d::new(""),
@@ -143,5 +120,18 @@ fn animate_numbers(
         if number.0 <= 0.0 {
             commands.entity(entity).despawn();
         }
+    }
+}
+
+fn anchor_text(
+    camera: Query<&Transform, (With<Camera2d>, Without<Hud>, Without<Message>)>,
+    mut text: Query<(&mut Transform, Option<&Hud>), Or<(With<Hud>, With<Message>)>>,
+) {
+    let Some(camera) = camera.iter().next() else {
+        return;
+    };
+    for (mut pose, hud) in &mut text {
+        pose.translation.x = camera.translation.x;
+        pose.translation.y = camera.translation.y + if hud.is_some() { 248.0 } else { 0.0 };
     }
 }
