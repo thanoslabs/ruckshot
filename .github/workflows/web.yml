@@ -1,5 +1,6 @@
 name: Web build
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -36,7 +37,7 @@ jobs:
           path: dist
   publish:
     needs: wasm
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -74,3 +75,31 @@ jobs:
           git -C site diff --cached --quiet && exit 0
           git -C site commit -m "Publish browser build $GITHUB_SHA"
           git -C site push origin HEAD:gh-pages
+  deploy:
+    needs: publish
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: ruckshot-pages-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: site
+      - name: Prepare Pages artifact
+        run: rm -rf site/.git
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
