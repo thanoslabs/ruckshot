@@ -77,7 +77,11 @@ type ResetPlayer<'w, 's> = Query<
 fn restart(
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
-    (mut round, mut world): (ResMut<Round>, ResMut<crate::world_view::ActiveRegion>),
+    (mut round, mut world, seed): (
+        ResMut<Round>,
+        ResMut<crate::world_view::ActiveRegion>,
+        Res<crate::seed::SeedSelection>,
+    ),
     mut arsenal: ResMut<Arsenal>,
     mut loadout: ResMut<crate::equipment::Loadout>,
     mut player: ResetPlayer,
@@ -86,10 +90,7 @@ fn restart(
     if round.started && !round.finished && !keys.just_pressed(KeyCode::KeyT) {
         return;
     }
-    if round.started {
-        let seed = world.seed().wrapping_add(1);
-        world.advance(seed);
-    }
+    world.advance(seed.choose());
     round.previous = None;
     round.depth = 0;
     for entity in &old {
