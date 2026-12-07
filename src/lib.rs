@@ -3,6 +3,10 @@ use bevy::prelude::*;
 mod arena;
 pub mod combat;
 mod controls;
+pub mod equipment;
+pub mod inventory;
+mod inventory_ui;
+pub mod items;
 pub mod patterns;
 mod weapons;
 use controls::{ControlsPlugin, Dodge, Player};
@@ -21,6 +25,7 @@ pub struct FoundationPlugin;
 impl Plugin for FoundationPlugin {
     fn build(&self, app: &mut App) {
         app.init_state::<GameState>()
+            .init_resource::<equipment::Loadout>()
             .insert_resource(Time::<Fixed>::from_hz(60.0))
             .insert_resource(ClearColor(Color::srgb(0.08, 0.10, 0.13)))
             .add_plugins((
@@ -28,6 +33,7 @@ impl Plugin for FoundationPlugin {
                 weapons::WeaponsPlugin,
                 combat::CombatPlugin,
                 arena::ArenaPlugin,
+                inventory_ui::InventoryPlugin,
             ))
             .add_systems(Startup, setup)
             .add_systems(OnEnter(GameState::Loading), finish_loading)

@@ -12,6 +12,12 @@ fn main() {
                 .set(WindowPlugin {
                     primary_window: Some(Window {
                         title: "Ruckshot".into(),
+                        #[cfg(target_arch = "wasm32")]
+                        canvas: Some("#ruckshot".into()),
+                        #[cfg(target_arch = "wasm32")]
+                        fit_canvas_to_parent: true,
+                        #[cfg(target_arch = "wasm32")]
+                        prevent_default_event_handling: true,
                         resolution: (960., 540.).into(),
                         ..default()
                     }),

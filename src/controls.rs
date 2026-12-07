@@ -60,6 +60,7 @@ fn sample_input(
 fn move_player(
     time: Res<Time<Fixed>>,
     mut command: ResMut<PlayerCommand>,
+    loadout: Res<crate::equipment::Loadout>,
     mut players: Query<(&mut Transform, &mut Dodge, &mut Sprite), With<Player>>,
 ) {
     let dt = time.delta_secs();
@@ -76,9 +77,9 @@ fn move_player(
         }
         let rolling = dodge.remaining > 0.0;
         let velocity = if rolling {
-            dodge.direction * 420.0
+            dodge.direction * 420.0 * loadout.dodge_factor()
         } else {
-            command.movement * 180.0
+            command.movement * 180.0 * loadout.movement_factor()
         };
         transform.translation += (velocity * dt).extend(0.0);
         transform.translation.x = transform.translation.x.clamp(-440.0, 440.0);
