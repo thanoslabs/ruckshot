@@ -7,6 +7,8 @@ pub struct InventoryView {
     pub open: bool,
     selected: Option<usize>,
     rotated: bool,
+    dragging: bool,
+    hover: Option<(u8, u8)>,
 }
 
 #[derive(Component)]
@@ -38,6 +40,7 @@ fn interact(
     if keys.just_pressed(KeyCode::Tab) {
         view.open = !view.open;
         view.selected = None;
+        view.dragging = false;
     }
     if !view.open {
         return;
@@ -45,9 +48,9 @@ fn interact(
     if keys.just_pressed(KeyCode::KeyR) {
         view.rotated = !view.rotated;
     }
-    if !mouse.is_some_and(|m| m.just_pressed(MouseButton::Left)) {
+    let Some(mouse) = mouse else {
         return;
-    }
+    };
     let Some(cursor) = windows.iter().next().and_then(Window::cursor_position) else {
         return;
     };
@@ -61,14 +64,28 @@ fn interact(
     let y = ((TOP - world.y) / CELL).floor();
     let (w, h) = loadout.storage.dimensions();
     if x < 0.0 || y < 0.0 || x >= f32::from(w) || y >= f32::from(h) {
-        view.selected = None;
+        view.hover = None;
+        if mouse.just_released(MouseButton::Left) {
+            view.selected = None;
+            view.dragging = false;
+        }
         return;
     }
     let (x, y) = (x as u8, y as u8);
-    if let Some(index) = view.selected {
-        if loadout.storage.relocate(index, x, y, view.rotated) {
+    if view.hover != Some((x, y)) {
+        view.hover = Some((x, y));
+    }
+    if view.dragging {
+        if mouse.just_released(MouseButton::Left) {
+            if let Some(index) = view.selected {
+                loadout.storage.relocate(index, x, y, view.rotated);
+            }
             view.selected = None;
+            view.dragging = false;
         }
+        return;
+    }
+    if !mouse.just_pressed(MouseButton::Left) {
         return;
     }
     for (index, p) in loadout.storage.entries().iter().enumerate() {
@@ -79,6 +96,7 @@ fn interact(
             .any(|(dx, dy)| p.x + dx == x && p.y + dy == y)
         {
             view.selected = Some(index);
+            view.dragging = true;
             view.rotated = p.rotated;
             break;
         }
@@ -102,6 +120,24 @@ fn draw(
         return;
     }
     let (w, h) = loadout.storage.dimensions();
+    commands.spawn((
+        InventoryVisual,
+        Sprite::from_color(
+            Color::srgb(0.08, 0.11, 0.15),
+            Vec2::new(f32::from(w) * CELL + 24.0, f32::from(h) * CELL + 64.0),
+        ),
+        Transform::from_xyz(
+            LEFT + f32::from(w) * CELL / 2.0,
+            TOP - f32::from(h) * CELL / 2.0 + 8.0,
+            19.0,
+        ),
+    ));
+    commands.spawn((
+        InventoryVisual,
+        Text2d::new(format!("{} | Drag items / R rotate", loadout.pack.definition().name)),
+        TextFont::from_font_size(13.0),
+        Transform::from_xyz(LEFT + f32::from(w) * CELL / 2.0, TOP + 22.0, 22.0),
+    ));
     for y in 0..h {
         for x in 0..w {
             commands.spawn((
@@ -146,5 +182,29 @@ fn draw(
                 22.0,
             ),
         ));
+    }
+    if let (Some(index), Some((x, y))) = (view.selected, view.hover)
+        && let Some(entry) = loadout.storage.entries().get(index)
+    {
+        let mut candidate = entry.clone();
+        candidate.x = x;
+        candidate.y = y;
+        candidate.rotated = view.rotated;
+        let color = if loadout.storage.fits(&candidate, Some(index)) {
+            Color::srgba(0.3, 0.9, 0.5, 0.6)
+        } else {
+            Color::srgba(0.95, 0.25, 0.25, 0.6)
+        };
+        for (dx, dy) in candidate.stack.item.cells(candidate.rotated) {
+            commands.spawn((
+                InventoryVisual,
+                Sprite::from_color(color, Vec2::splat(CELL - 6.0)),
+                Transform::from_xyz(
+                    LEFT + (f32::from(x) + f32::from(dx) + 0.5) * CELL,
+                    TOP - (f32::from(y) + f32::from(dy) + 0.5) * CELL,
+                    23.0,
+                ),
+            ));
+        }
     }
 }
