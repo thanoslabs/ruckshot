@@ -10,6 +10,7 @@ mod minimap;
 pub mod items;
 pub mod patterns;
 mod playtest;
+mod seed;
 mod weapons;
 pub mod world;
 mod world_view;
@@ -32,6 +33,7 @@ impl Plugin for FoundationPlugin {
     fn build(&self, app: &mut App) {
         app.init_state::<GameState>()
             .init_resource::<equipment::Loadout>()
+            .init_resource::<seed::SeedSelection>()
             .insert_resource(Time::<Fixed>::from_hz(60.0))
             .insert_resource(ClearColor(Color::srgb(0.08, 0.10, 0.13)))
             .add_plugins((
@@ -46,7 +48,8 @@ impl Plugin for FoundationPlugin {
             ))
             .add_systems(Startup, setup)
             .add_systems(OnEnter(GameState::Loading), finish_loading)
-            .add_systems(Update, state_controls);
+            .add_systems(Update, state_controls)
+            .add_systems(Update, seed::edit_seed.run_if(in_state(GameState::Menu)));
     }
 }
 

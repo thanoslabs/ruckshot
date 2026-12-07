@@ -9,22 +9,24 @@ use crate::{
     weapons::{Arsenal, Projectile},
 };
 
-#[derive(Component)]
+#[derive(Component, Clone)]
 struct Foe {
     kind: usize,
     timer: f32,
 }
 
-#[derive(Component)]
+#[derive(Component, Clone)]
 struct AmmoDrop(crate::items::Stack);
 
-#[derive(Component)]
+#[derive(Component, Clone)]
 struct LootCrate(crate::items::Stack);
 
 #[derive(Resource, Default)]
 struct Round {
     started: bool,
     finished: bool,
+    previous: Option<RegionSnapshot>,
+    depth: u8,
 }
 
 pub struct ArenaPlugin;
@@ -34,7 +36,7 @@ impl Plugin for ArenaPlugin {
         app.init_resource::<Round>()
             .add_systems(
                 Update,
-                (restart, open_crate)
+                (restart, transition, open_crate)
                     .chain()
                     .run_if(in_state(GameState::Playing)),
             )
@@ -75,7 +77,11 @@ type ResetPlayer<'w, 's> = Query<
 fn restart(
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
-    (mut round, mut world): (ResMut<Round>, ResMut<crate::world_view::ActiveRegion>),
+    (mut round, mut world, seed): (
+        ResMut<Round>,
+        ResMut<crate::world_view::ActiveRegion>,
+        Res<crate::seed::SeedSelection>,
+    ),
     mut arsenal: ResMut<Arsenal>,
     mut loadout: ResMut<crate::equipment::Loadout>,
     mut player: ResetPlayer,
@@ -84,10 +90,9 @@ fn restart(
     if round.started && !round.finished && !keys.just_pressed(KeyCode::KeyT) {
         return;
     }
-    if round.started {
-        let seed = world.seed().wrapping_add(1);
-        world.advance(seed);
-    }
+    world.advance(seed.choose());
+    round.previous = None;
+    round.depth = 0;
     for entity in &old {
         commands.entity(entity).despawn();
     }
@@ -97,6 +102,14 @@ fn restart(
         *defense = Defense::starter();
         *dodge = Dodge::default();
     }
+    spawn_region(&mut commands, &world);
+    *arsenal = Arsenal::default();
+    *loadout = crate::equipment::Loadout::default();
+    round.started = true;
+    round.finished = false;
+}
+
+fn spawn_region(commands: &mut Commands, world: &crate::world_view::ActiveRegion) {
     for x in [-140.0, 140.0] {
         commands.spawn((
             Destructible,
@@ -106,10 +119,6 @@ fn restart(
             Transform::from_xyz(x, 0.0, 0.0),
         ));
     }
-    *arsenal = Arsenal::default();
-    *loadout = crate::equipment::Loadout::default();
-    round.started = true;
-    round.finished = false;
     for (index, position) in world.loot_sites().into_iter().enumerate() {
         use crate::items::{ItemId, Stack};
         let stack = match index % 4 {
@@ -332,10 +341,8 @@ fn cleanup(
     let Some((pose, health)) = player.iter().next() else {
         return;
     };
-    let mut alive = 0;
     for (entity, enemy_pose, hp) in &enemies {
         if hp.0 > 0.0 {
-            alive += 1;
             continue;
         }
         commands.entity(entity).despawn();
@@ -354,13 +361,129 @@ fn cleanup(
             commands.entity(entity).despawn();
         }
     }
-    if health.0 <= 0.0 || alive == 0 {
+    if health.0 <= 0.0 {
         round.finished = true;
-        next.set(if health.0 <= 0.0 {
-            GameState::Defeat
-        } else {
-            GameState::Victory
-        });
+        next.set(GameState::Defeat);
         bevy::log::info!("Round ended. Press T to restart.");
     }
+}
+
+#[derive(Default)]
+struct RegionSnapshot {
+    seed: u64,
+    actors: Vec<SavedActor>,
+}
+
+struct SavedActor {
+    pose: Transform,
+    sprite: Sprite,
+    foe: Option<Foe>,
+    health: Option<Health>,
+    defense: Option<Defense>,
+    status: Option<StatusEffects>,
+    drop: Option<AmmoDrop>,
+    loot: Option<LootCrate>,
+}
+
+type SnapshotActors<'w, 's> = Query<
+    'w,
+    's,
+    (
+        Entity,
+        &'static Transform,
+        &'static Sprite,
+        Option<&'static Foe>,
+        Option<&'static Health>,
+        Option<&'static Defense>,
+        Option<&'static StatusEffects>,
+        Option<&'static AmmoDrop>,
+        Option<&'static LootCrate>,
+    ),
+    (
+        Without<Player>,
+        Without<Projectile>,
+        Or<(With<Enemy>, With<Destructible>, With<AmmoDrop>, With<LootCrate>)>,
+    ),
+>;
+
+fn transition(
+    mut commands: Commands,
+    keys: Res<ButtonInput<KeyCode>>,
+    mut round: ResMut<Round>,
+    mut world: ResMut<crate::world_view::ActiveRegion>,
+    mut player: Query<&mut Transform, With<Player>>,
+    actors: SnapshotActors,
+    bullets: Query<Entity, With<Projectile>>,
+) {
+    if !keys.just_pressed(KeyCode::KeyF) || !round.started || round.finished {
+        return;
+    }
+    let Some(mut pose) = player.iter_mut().next() else {
+        return;
+    };
+    let gate = if round.depth == 0 {
+        world.exit_position()
+    } else {
+        Vec2::splat(16.0)
+    };
+    if pose.translation.truncate().distance(gate) > 64.0 {
+        return;
+    }
+    let mut saved = RegionSnapshot {
+        seed: world.seed(),
+        actors: Vec::new(),
+    };
+    for (entity, pose, sprite, foe, health, defense, status, drop, loot) in &actors {
+        saved.actors.push(SavedActor {
+            pose: *pose,
+            sprite: sprite.clone(),
+            foe: foe.cloned(),
+            health: health.cloned(),
+            defense: defense.cloned(),
+            status: status.cloned(),
+            drop: drop.cloned(),
+            loot: loot.cloned(),
+        });
+        commands.entity(entity).despawn();
+    }
+    for entity in &bullets {
+        commands.entity(entity).despawn();
+    }
+    if let Some(previous) = round.previous.take() {
+        world.advance(previous.seed);
+        for actor in previous.actors {
+            let mut entity = commands.spawn((actor.pose, actor.sprite));
+            if let Some(foe) = actor.foe {
+                entity.insert((Enemy, foe));
+            } else if actor.health.is_some() {
+                entity.insert(Destructible);
+            }
+            if let Some(health) = actor.health {
+                entity.insert(health);
+            }
+            if let Some(defense) = actor.defense {
+                entity.insert(defense);
+            }
+            if let Some(status) = actor.status {
+                entity.insert(status);
+            }
+            if let Some(drop) = actor.drop {
+                entity.insert(drop);
+            }
+            if let Some(loot) = actor.loot {
+                entity.insert(loot);
+            }
+        }
+    } else {
+        world.advance(saved.seed ^ 0x72c4_12b9_7d11_01af);
+        spawn_region(&mut commands, &world);
+    }
+    round.previous = Some(saved);
+    round.depth ^= 1;
+    let destination = if round.depth == 0 {
+        world.exit_position()
+    } else {
+        Vec2::splat(16.0)
+    };
+    pose.translation = destination.extend(0.0);
 }

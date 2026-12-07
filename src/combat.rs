@@ -7,7 +7,7 @@ use crate::{
     weapons::Projectile,
 };
 
-#[derive(Component)]
+#[derive(Component, Clone)]
 pub struct Health(pub f32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,7 +29,7 @@ pub struct Damage {
     pub penetration: f32,
 }
 
-#[derive(Component, Default)]
+#[derive(Component, Default, Clone)]
 pub struct Defense {
     pub shield: f32,
     pub shield_max: f32,
@@ -88,7 +88,7 @@ pub struct Enemy;
 #[derive(Component)]
 pub struct Destructible;
 
-#[derive(Component, Default)]
+#[derive(Component, Default, Clone)]
 pub struct StatusEffects {
     burn: f32,
     chill: f32,
