@@ -18,6 +18,9 @@ struct Foe {
 #[derive(Component)]
 struct AmmoDrop(crate::items::Stack);
 
+#[derive(Component)]
+struct LootCrate(crate::items::Stack);
+
 #[derive(Resource, Default)]
 struct Round {
     started: bool,
@@ -29,7 +32,12 @@ pub struct ArenaPlugin;
 impl Plugin for ArenaPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Round>()
-            .add_systems(Update, restart.run_if(in_state(GameState::Playing)))
+            .add_systems(
+                Update,
+                (restart, open_crate)
+                    .chain()
+                    .run_if(in_state(GameState::Playing)),
+            )
             .add_systems(
                 FixedUpdate,
                 (enemy_ai, cleanup)
@@ -48,6 +56,7 @@ type RoundEntities<'w, 's> = Query<
         With<Projectile>,
         With<AmmoDrop>,
         With<Destructible>,
+        With<LootCrate>,
     )>,
 >;
 
@@ -101,6 +110,32 @@ fn restart(
     *loadout = crate::equipment::Loadout::default();
     round.started = true;
     round.finished = false;
+    for (index, position) in world.loot_sites().into_iter().enumerate() {
+        use crate::items::{ItemId, Stack};
+        let stack = match index % 4 {
+            0 => Stack {
+                item: ItemId::Medkit,
+                count: 1,
+            },
+            1 => Stack {
+                item: ItemId::Scrap,
+                count: 3,
+            },
+            2 => Stack {
+                item: ItemId::Ammo,
+                count: 20,
+            },
+            _ => Stack {
+                item: ItemId::Shells,
+                count: 8,
+            },
+        };
+        commands.spawn((
+            LootCrate(stack),
+            Sprite::from_color(Color::srgb(0.75, 0.58, 0.24), Vec2::splat(20.0)),
+            Transform::from_translation(position.extend(0.5)),
+        ));
+    }
     for (index, position) in world.encounters().into_iter().enumerate() {
         let kind = index % 3;
         let color = [
@@ -247,6 +282,38 @@ fn enemy_ai(
                 Transform::from_translation(pose.translation + (heading * 18.0).extend(1.0)),
             ));
         }
+    }
+}
+
+fn open_crate(
+    mut commands: Commands,
+    keys: Res<ButtonInput<KeyCode>>,
+    player: Query<&Transform, With<Player>>,
+    crates: Query<(Entity, &Transform, &LootCrate)>,
+    mut loadout: ResMut<crate::equipment::Loadout>,
+    world: Res<crate::world_view::ActiveRegion>,
+) {
+    if !keys.just_pressed(KeyCode::KeyE) {
+        return;
+    }
+    let Some(pose) = player.iter().next() else {
+        return;
+    };
+    let start = pose.translation.truncate();
+    let nearest = crates
+        .iter()
+        .filter(|(_, pose, _)| {
+            let end = pose.translation.truncate();
+            start.distance(end) <= 48.0 && world.wall_hit(start, end).is_none()
+        })
+        .min_by(|a, b| {
+            start.distance_squared(a.1.translation.truncate())
+                .total_cmp(&start.distance_squared(b.1.translation.truncate()))
+        });
+    if let Some((entity, _, loot)) = nearest
+        && loadout.storage.insert(loot.0)
+    {
+        commands.entity(entity).despawn();
     }
 }
 

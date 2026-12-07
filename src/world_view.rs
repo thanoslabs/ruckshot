@@ -23,6 +23,14 @@ impl ActiveRegion {
             .collect()
     }
 
+    pub fn loot_sites(&self) -> Vec<Vec2> {
+        self.0
+            .loot_sites()
+            .into_iter()
+            .map(|(x, y)| (Vec2::new(x as f32, y as f32) - Vec2::splat(63.5)) * TILE_SIZE)
+            .collect()
+    }
+
     pub fn advance(&mut self, seed: u64) {
         self.0 = Region::generate(seed);
     }
