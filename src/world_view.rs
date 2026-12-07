@@ -15,6 +15,11 @@ impl Default for ActiveRegion {
 }
 
 impl ActiveRegion {
+    pub fn exit_position(&self) -> Vec2 {
+        let (x, y) = self.0.exit;
+        (Vec2::new(x as f32, y as f32) - Vec2::splat(63.5)) * TILE_SIZE
+    }
+
     pub fn encounters(&self) -> Vec<Vec2> {
         self.0
             .encounters()
@@ -149,6 +154,13 @@ fn render(
 ) {
     for entity in &old {
         commands.entity(entity).despawn();
+    }
+    for position in [Vec2::splat(16.0), region.exit_position()] {
+        commands.spawn((
+            RegionVisual,
+            Sprite::from_color(Color::srgb(0.85, 0.7, 0.25), Vec2::splat(48.0)),
+            Transform::from_translation(position.extend(-3.0)),
+        ));
     }
     // Merge horizontal runs to avoid one sprite per tile.
     for y in 0..SIDE {

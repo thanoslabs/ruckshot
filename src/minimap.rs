@@ -15,6 +15,7 @@ const PIXEL: f32 = 4.0;
 struct Discovery {
     seed: Option<u64>,
     seen: Vec<bool>,
+    history: std::collections::HashMap<u64, Vec<bool>>,
     origin: Option<(usize, usize)>,
     open: bool,
 }
@@ -45,8 +46,15 @@ fn discover(
     mut map: ResMut<Discovery>,
 ) {
     if map.seed != Some(region.seed()) {
+        if let Some(seed) = map.seed {
+            let seen = std::mem::take(&mut map.seen);
+            map.history.insert(seed, seen);
+        }
         map.seed = Some(region.seed());
-        map.seen = vec![false; WIDTH * WIDTH];
+        map.seen = map
+            .history
+            .remove(&region.seed())
+            .unwrap_or_else(|| vec![false; WIDTH * WIDTH]);
         map.origin = None;
     }
     if *state.get() != GameState::Playing {
