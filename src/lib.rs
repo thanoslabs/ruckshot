@@ -8,6 +8,7 @@ pub mod inventory;
 mod inventory_ui;
 pub mod items;
 pub mod patterns;
+mod playtest;
 mod weapons;
 use controls::{ControlsPlugin, Dodge, Player};
 
@@ -18,6 +19,8 @@ pub enum GameState {
     Menu,
     Playing,
     Paused,
+    Victory,
+    Defeat,
 }
 
 pub struct FoundationPlugin;
@@ -34,6 +37,7 @@ impl Plugin for FoundationPlugin {
                 combat::CombatPlugin,
                 arena::ArenaPlugin,
                 inventory_ui::InventoryPlugin,
+                playtest::PlaytestPlugin,
             ))
             .add_systems(Startup, setup)
             .add_systems(OnEnter(GameState::Loading), finish_loading)
@@ -49,7 +53,13 @@ fn setup(mut commands: Commands) {
         combat::Health(100.0),
         combat::Defense::starter(),
         Sprite::from_color(Color::srgb(0.6, 0.8, 0.6), Vec2::splat(24.0)),
-    ));
+    ))
+    .with_children(|parent| {
+        parent.spawn((
+            Sprite::from_color(Color::srgb(0.85, 0.9, 0.92), Vec2::new(18.0, 6.0)),
+            Transform::from_xyz(14.0, 0.0, 0.5),
+        ));
+    });
 }
 
 fn finish_loading(mut next: ResMut<NextState<GameState>>) {
@@ -64,6 +74,9 @@ fn state_controls(
     match state.get() {
         GameState::Menu if keys.just_pressed(KeyCode::Enter) => next.set(GameState::Playing),
         GameState::Playing if keys.just_pressed(KeyCode::Escape) => next.set(GameState::Paused),
+        GameState::Victory | GameState::Defeat if keys.just_pressed(KeyCode::Enter) => {
+            next.set(GameState::Playing);
+        }
         GameState::Paused if keys.just_pressed(KeyCode::Escape) => next.set(GameState::Playing),
         _ => {}
     }

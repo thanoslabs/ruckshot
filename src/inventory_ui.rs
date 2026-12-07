@@ -18,9 +18,7 @@ impl Plugin for InventoryPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<InventoryView>().add_systems(
             Update,
-            (interact, draw)
-                .chain()
-                .run_if(in_state(GameState::Playing)),
+            (interact.run_if(in_state(GameState::Playing)), draw).chain(),
         );
     }
 }
@@ -92,14 +90,15 @@ fn draw(
     view: Res<InventoryView>,
     loadout: Res<Loadout>,
     old: Query<Entity, With<InventoryVisual>>,
+    state: Res<State<GameState>>,
 ) {
-    if !view.is_changed() && !loadout.is_changed() {
+    if !view.is_changed() && !loadout.is_changed() && !state.is_changed() {
         return;
     }
     for entity in &old {
         commands.entity(entity).despawn();
     }
-    if !view.open {
+    if !view.open || *state.get() != GameState::Playing {
         return;
     }
     let (w, h) = loadout.storage.dimensions();
