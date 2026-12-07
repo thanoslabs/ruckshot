@@ -5,6 +5,7 @@ pub mod combat;
 mod controls;
 pub mod equipment;
 pub mod inventory;
+mod inventory_ui;
 pub mod items;
 pub mod patterns;
 mod weapons;
@@ -32,6 +33,7 @@ impl Plugin for FoundationPlugin {
                 weapons::WeaponsPlugin,
                 combat::CombatPlugin,
                 arena::ArenaPlugin,
+                inventory_ui::InventoryPlugin,
             ))
             .add_systems(Startup, setup)
             .add_systems(OnEnter(GameState::Loading), finish_loading)

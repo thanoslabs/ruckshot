@@ -16,7 +16,7 @@ struct Foe {
 }
 
 #[derive(Component)]
-struct AmmoDrop;
+struct AmmoDrop(crate::items::Stack);
 
 #[derive(Resource, Default)]
 struct Round {
@@ -224,10 +224,10 @@ fn enemy_ai(
 fn cleanup(
     mut commands: Commands,
     mut round: ResMut<Round>,
-    mut arsenal: ResMut<Arsenal>,
+    mut loadout: ResMut<crate::equipment::Loadout>,
     player: Query<(&Transform, &Health), With<Player>>,
     enemies: Query<(Entity, &Transform, &Health), With<Enemy>>,
-    drops: Query<(Entity, &Transform), With<AmmoDrop>>,
+    drops: Query<(Entity, &Transform, &AmmoDrop)>,
 ) {
     if !round.started || round.finished {
         return;
@@ -243,15 +243,18 @@ fn cleanup(
         }
         commands.entity(entity).despawn();
         commands.spawn((
-            AmmoDrop,
+            AmmoDrop(crate::items::Stack {
+                item: crate::items::ItemId::Scrap,
+                count: 2,
+            }),
             Sprite::from_color(Color::srgb(0.2, 0.8, 0.9), Vec2::splat(12.0)),
             *enemy_pose,
         ));
     }
-    for (entity, drop_pose) in &drops {
-        if pose.translation.distance(drop_pose.translation) < 25.0 {
-            let selected = arsenal.selected;
-            arsenal.reserve[selected] += 6;
+    for (entity, drop_pose, drop) in &drops {
+        if pose.translation.distance(drop_pose.translation) < 25.0
+            && loadout.storage.insert(drop.0)
+        {
             commands.entity(entity).despawn();
         }
     }
