@@ -61,6 +61,7 @@ fn move_player(
     time: Res<Time<Fixed>>,
     mut command: ResMut<PlayerCommand>,
     loadout: Res<crate::equipment::Loadout>,
+    build: Res<crate::augments::RunBuild>,
     world: Res<crate::world_view::ActiveRegion>,
     mut players: Query<(&mut Transform, &mut Dodge, &mut Sprite), With<Player>>,
 ) {
@@ -74,13 +75,13 @@ fn move_player(
                 (transform.rotation * Vec3::X).truncate()
             };
             dodge.remaining = 0.18;
-            dodge.cooldown = 0.65;
+            dodge.cooldown = 0.65 / build.dodge_factor();
         }
         let rolling = dodge.remaining > 0.0;
         let velocity = if rolling {
             dodge.direction * 420.0 * loadout.dodge_factor()
         } else {
-            command.movement * 180.0 * loadout.movement_factor()
+            command.movement * 180.0 * loadout.movement_factor() * build.speed_factor()
         };
         transform.translation = world
             .slide(transform.translation.truncate(), velocity * dt, 12.0)

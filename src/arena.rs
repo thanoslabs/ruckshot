@@ -93,6 +93,7 @@ fn restart(
     world.advance(seed.choose());
     commands.insert_resource(crate::extraction::Extraction::default());
     commands.insert_resource(crate::expedition::Expedition::default());
+    commands.insert_resource(crate::augments::RunBuild::default());
     round.previous = None;
     round.depth = 0;
     for entity in &old {
@@ -333,6 +334,7 @@ fn use_medkit(
     keys: Res<ButtonInput<KeyCode>>,
     mut loadout: ResMut<crate::equipment::Loadout>,
     mut player: Query<&mut Health, With<Player>>,
+    build: Res<crate::augments::RunBuild>,
 ) {
     if !keys.just_pressed(KeyCode::KeyH) {
         return;
@@ -342,7 +344,7 @@ fn use_medkit(
         && hp.0 < 100.0
         && loadout.storage.consume(crate::items::ItemId::Medkit, 1) == 1
     {
-        hp.0 = (hp.0 + 35.0).min(100.0);
+        hp.0 = (hp.0 + 35.0 * build.heal_factor()).min(100.0);
     }
 }
 
