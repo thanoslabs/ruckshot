@@ -36,10 +36,12 @@ impl Plugin for ArenaPlugin {
         app.init_resource::<Round>()
             .add_systems(
                 Update,
-                (restart, transition, open_crate)
+                (restart, transition, open_crate, use_medkit)
                     .chain()
                     .run_if(in_state(GameState::Playing)),
             )
+            .add_systems(OnExit(GameState::Victory), finish_round)
+            .add_systems(OnExit(GameState::Defeat), finish_round)
             .add_systems(
                 FixedUpdate,
                 (enemy_ai, cleanup, crate::extraction::tick)
@@ -76,22 +78,21 @@ type ResetPlayer<'w, 's> = Query<
 
 fn restart(
     mut commands: Commands,
-    keys: Res<ButtonInput<KeyCode>>,
     (mut round, mut world, seed): (
         ResMut<Round>,
         ResMut<crate::world_view::ActiveRegion>,
         Res<crate::seed::SeedSelection>,
     ),
     mut arsenal: ResMut<Arsenal>,
-    mut loadout: ResMut<crate::equipment::Loadout>,
     mut player: ResetPlayer,
     old: RoundEntities,
 ) {
-    if round.started && !round.finished && !keys.just_pressed(KeyCode::KeyT) {
+    if round.started && !round.finished {
         return;
     }
     world.advance(seed.choose());
     commands.insert_resource(crate::extraction::Extraction::default());
+    commands.insert_resource(crate::expedition::Expedition::default());
     round.previous = None;
     round.depth = 0;
     for entity in &old {
@@ -105,7 +106,7 @@ fn restart(
     }
     spawn_region(&mut commands, &world);
     *arsenal = Arsenal::default();
-    *loadout = crate::equipment::Loadout::default();
+
     round.started = true;
     round.finished = false;
 }
@@ -327,9 +328,26 @@ fn open_crate(
     }
 }
 
+fn use_medkit(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut loadout: ResMut<crate::equipment::Loadout>,
+    mut player: Query<&mut Health, With<Player>>,
+) {
+    if !keys.just_pressed(KeyCode::KeyH) {
+        return;
+    }
+    if let Some(mut hp) = player.iter_mut().next()
+        && hp.0 > 0.0
+        && hp.0 < 100.0
+        && loadout.storage.consume(crate::items::ItemId::Medkit, 1) == 1
+    {
+        hp.0 = (hp.0 + 35.0).min(100.0);
+    }
+}
+
 fn cleanup(
     mut commands: Commands,
-    mut round: ResMut<Round>,
+    (mut round, mut stats): (ResMut<Round>, ResMut<crate::expedition::Expedition>),
     mut next: ResMut<NextState<GameState>>,
     mut loadout: ResMut<crate::equipment::Loadout>,
     player: Query<(&Transform, &Health), With<Player>>,
@@ -346,6 +364,7 @@ fn cleanup(
         if hp.0 > 0.0 {
             continue;
         }
+        stats.kills += 1;
         commands.entity(entity).despawn();
         commands.spawn((
             AmmoDrop(crate::items::Stack {
@@ -410,7 +429,7 @@ type SnapshotActors<'w, 's> = Query<
 fn transition(
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
-    mut round: ResMut<Round>,
+    (mut round, mut stats): (ResMut<Round>, ResMut<crate::expedition::Expedition>),
     mut world: ResMut<crate::world_view::ActiveRegion>,
     mut player: Query<&mut Transform, With<Player>>,
     actors: SnapshotActors,
@@ -481,10 +500,15 @@ fn transition(
     }
     round.previous = Some(saved);
     round.depth ^= 1;
+    stats.regions = 2;
     let destination = if round.depth == 0 {
         world.exit_position()
     } else {
         Vec2::splat(16.0)
     };
     pose.translation = destination.extend(0.0);
+}
+
+fn finish_round(mut round: ResMut<Round>) {
+    round.finished = true;
 }
