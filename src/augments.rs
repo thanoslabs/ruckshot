@@ -11,6 +11,8 @@ pub struct RunBuild {
     pub pending: u32,
     pub ranks: [u8; 6],
     observed_kills: u32,
+    pub choices: Vec<usize>,
+    observed_regions: u32,
 }
 
 impl RunBuild {
@@ -61,6 +63,7 @@ impl RunBuild {
         }
         self.ranks[index] += 1;
         self.pending -= 1;
+        self.choices.clear();
         true
     }
 }
@@ -69,7 +72,10 @@ pub struct AugmentPlugin;
 
 impl Plugin for AugmentPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, award.run_if(in_state(GameState::Playing)));
+        app.add_systems(
+            Update,
+            (award, offer, select).chain().run_if(in_state(GameState::Playing)),
+        );
     }
 }
 
@@ -77,6 +83,45 @@ fn award(stats: Res<Expedition>, mut build: ResMut<RunBuild>) {
     let kills = stats.kills.saturating_sub(build.observed_kills);
     build.observed_kills = stats.kills;
     build.grant(kills.saturating_mul(XP_PER_KILL));
+    if stats.regions > build.observed_regions.max(1) {
+        build.grant(75);
+    }
+    build.observed_regions = stats.regions;
+}
+
+pub const NAMES: [&str; 6] = [
+    "Heavy rounds +15% damage",
+    "Rapid fire +12% rate",
+    "Quick hands +20% reload rate",
+    "Fleet foot +10% speed",
+    "Evasion +15% dodge recovery",
+    "Medic +20% healing",
+];
+
+fn offer(mut build: ResMut<RunBuild>, region: Res<crate::world_view::ActiveRegion>) {
+    if build.pending == 0 || !build.choices.is_empty() {
+        return;
+    }
+    let start = (region.seed().wrapping_add(u64::from(build.level)) % 6) as usize;
+    build.choices = (0..6)
+        .map(|i| (i + start) % 6)
+        .filter(|&i| build.ranks[i] < 3)
+        .take(3)
+        .collect();
+}
+
+fn select(keys: Res<ButtonInput<KeyCode>>, mut build: ResMut<RunBuild>) {
+    for (slot, key) in [KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6]
+        .into_iter()
+        .enumerate()
+    {
+        if keys.just_pressed(key)
+            && let Some(&index) = build.choices.get(slot)
+        {
+            build.choose(index);
+            break;
+        }
+    }
 }
 
 #[cfg(test)]
