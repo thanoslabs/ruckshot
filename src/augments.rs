@@ -74,7 +74,9 @@ impl Plugin for AugmentPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            (award, offer, select).chain().run_if(in_state(GameState::Playing)),
+            (award, offer, select)
+                .chain()
+                .run_if(in_state(GameState::Playing)),
         );
     }
 }
