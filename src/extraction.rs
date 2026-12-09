@@ -54,9 +54,9 @@ pub fn tick(
         extraction.remaining = if index == 1 { CONTESTED } else { STANDARD };
     }
     if index == 1
-        && enemies.iter().any(|(pose, hp)| {
-            hp.0 > 0.0 && pose.translation.truncate().distance(position) < 192.0
-        })
+        && enemies
+            .iter()
+            .any(|(pose, hp)| hp.0 > 0.0 && pose.translation.truncate().distance(position) < 192.0)
     {
         return;
     }

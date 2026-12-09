@@ -54,7 +54,12 @@ pub fn bank(
     mut loadout: ResMut<Loadout>,
     mut stats: ResMut<crate::expedition::Expedition>,
 ) {
-    stats.recovered = loadout.storage.entries().iter().map(|p| p.stack.count).sum();
+    stats.recovered = loadout
+        .storage
+        .entries()
+        .iter()
+        .map(|p| p.stack.count)
+        .sum();
     stash
         .items
         .extend(loadout.storage.entries().iter().map(|p| p.stack));

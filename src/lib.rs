@@ -4,12 +4,12 @@ mod arena;
 pub mod combat;
 mod controls;
 pub mod equipment;
-mod extraction;
 mod expedition;
+mod extraction;
 pub mod inventory;
 mod inventory_ui;
-mod minimap;
 pub mod items;
+mod minimap;
 pub mod patterns;
 mod playtest;
 mod seed;
@@ -58,7 +58,10 @@ impl Plugin for FoundationPlugin {
             .add_systems(Update, stash::prepare.run_if(in_state(GameState::Menu)))
             .add_systems(OnEnter(GameState::Loading), finish_loading)
             .add_systems(Update, state_controls)
-            .add_systems(Update, expedition::elapsed.run_if(in_state(GameState::Playing)))
+            .add_systems(
+                Update,
+                expedition::elapsed.run_if(in_state(GameState::Playing)),
+            )
             .add_systems(Update, seed::edit_seed.run_if(in_state(GameState::Menu)));
     }
 }

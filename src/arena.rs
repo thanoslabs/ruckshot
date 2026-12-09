@@ -318,7 +318,8 @@ fn open_crate(
             start.distance(end) <= 48.0 && world.wall_hit(start, end).is_none()
         })
         .min_by(|a, b| {
-            start.distance_squared(a.1.translation.truncate())
+            start
+                .distance_squared(a.1.translation.truncate())
                 .total_cmp(&start.distance_squared(b.1.translation.truncate()))
         });
     if let Some((entity, _, loot)) = nearest
@@ -422,7 +423,12 @@ type SnapshotActors<'w, 's> = Query<
     (
         Without<Player>,
         Without<Projectile>,
-        Or<(With<Enemy>, With<Destructible>, With<AmmoDrop>, With<LootCrate>)>,
+        Or<(
+            With<Enemy>,
+            With<Destructible>,
+            With<AmmoDrop>,
+            With<LootCrate>,
+        )>,
     ),
 >;
 
