@@ -47,7 +47,6 @@ const WEAPONS: [Weapon; 3] = [
 pub struct Arsenal {
     pub selected: usize,
     pub magazines: [u32; 3],
-    pub reserve: [u32; 3],
     cooldown: f32,
     pub(crate) reload: f32,
 }
@@ -57,7 +56,6 @@ impl Default for Arsenal {
         Self {
             selected: 0,
             magazines: [12, 30, 6],
-            reserve: [48, 90, 18],
             cooldown: 0.0,
             reload: 0.0,
         }
@@ -112,12 +110,21 @@ fn sample(
     }
 }
 
+pub fn ammo_type(index: usize) -> crate::items::ItemId {
+    if index == 2 {
+        crate::items::ItemId::Shells
+    } else {
+        crate::items::ItemId::Ammo
+    }
+}
+
 fn fire(
     mut commands: Commands,
     time: Res<Time<Fixed>>,
     mut input: ResMut<WeaponInput>,
     mut arsenal: ResMut<Arsenal>,
     players: Query<(Entity, &Transform), With<Player>>,
+    mut loadout: ResMut<crate::equipment::Loadout>,
 ) {
     let dt = time.delta_secs();
     arsenal.cooldown = (arsenal.cooldown - dt).max(0.0);
@@ -129,19 +136,21 @@ fn fire(
     }
     let i = arsenal.selected;
     let weapon = WEAPONS[i];
+    let ammo = ammo_type(i);
     if arsenal.reload > 0.0 {
         arsenal.reload = (arsenal.reload - dt).max(0.0);
         if arsenal.reload == 0.0 {
-            let rounds = (weapon.capacity - arsenal.magazines[i]).min(arsenal.reserve[i]);
+            let rounds = loadout
+                .storage
+                .consume(ammo, weapon.capacity - arsenal.magazines[i]);
             arsenal.magazines[i] += rounds;
-            arsenal.reserve[i] -= rounds;
         }
         input.reload = false;
         return;
     }
     if (std::mem::take(&mut input.reload) || (input.fire && arsenal.magazines[i] == 0))
         && arsenal.magazines[i] < weapon.capacity
-        && arsenal.reserve[i] > 0
+        && loadout.storage.count(ammo) > 0
     {
         arsenal.reload = weapon.reload;
         return;

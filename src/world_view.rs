@@ -162,6 +162,13 @@ fn render(
             Transform::from_translation(position.extend(-3.0)),
         ));
     }
+    for (position, color) in crate::extraction::zones() {
+        commands.spawn((
+            RegionVisual,
+            Sprite::from_color(color, Vec2::splat(96.0)),
+            Transform::from_translation(position.extend(-3.0)),
+        ));
+    }
     // Merge horizontal runs to avoid one sprite per tile.
     for y in 0..SIDE {
         let mut x = 0;
