@@ -100,7 +100,7 @@ fn hud(
         stash.items.len()
     );
     let result = format!(
-        "{}\nTime {:.0}s | {} kills | {} regions\n{} units banked\nENTER to return to stash",
+        "{}\nTime {:.0}s | {} kills | {} bosses | {} regions\n{} units banked\nENTER to return to stash",
         if *state.get() == GameState::Victory {
             "EXTRACTED"
         } else {
@@ -108,6 +108,7 @@ fn hud(
         },
         expedition.seconds,
         expedition.kills,
+        expedition.bosses,
         expedition.regions,
         expedition.recovered
     );

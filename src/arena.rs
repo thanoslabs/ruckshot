@@ -105,14 +105,31 @@ fn restart(
         *defense = Defense::starter();
         *dodge = Dodge::default();
     }
-    spawn_region(&mut commands, &world);
+    spawn_region(&mut commands, &world, false);
     *arsenal = Arsenal::default();
 
     round.started = true;
     round.finished = false;
 }
 
-fn spawn_region(commands: &mut Commands, world: &crate::world_view::ActiveRegion) {
+fn spawn_region(commands: &mut Commands, world: &crate::world_view::ActiveRegion, deeper: bool) {
+    let kind = if deeper { 4 } else { 3 };
+    commands.spawn((
+        Enemy,
+        Health(if deeper { 480.0 } else { 300.0 }),
+        Defense::default(),
+        StatusEffects::default(),
+        Foe { kind, timer: 2.0 },
+        Sprite::from_color(
+            if deeper {
+                Color::srgb(0.45, 0.25, 0.85)
+            } else {
+                Color::srgb(0.85, 0.25, 0.15)
+            },
+            Vec2::splat(48.0),
+        ),
+        Transform::from_xyz(16.0, 1056.0, 0.0),
+    ));
     for x in [-140.0, 140.0] {
         commands.spawn((
             Destructible,
@@ -253,7 +270,12 @@ fn enemy_ai(
         if foe.timer > 0.0 {
             continue;
         }
-        foe.timer = if foe.kind == 0 { 0.7 } else { 1.6 };
+        foe.timer = match foe.kind {
+            0 => 0.7,
+            3 | 4 if enemy_health.0 < 150.0 => 0.8,
+            3 | 4 => 1.4,
+            _ => 1.6,
+        };
         if foe.kind == 0 {
             if !blocked && delta.length() < 30.0 && dodge.remaining <= 0.0 {
                 resolve_damage(
@@ -272,10 +294,11 @@ fn enemy_ai(
         if blocked || delta.length() > 480.0 {
             continue;
         }
-        let headings: Vec<_> = if foe.kind == 2 {
-            crate::patterns::radial(12, 0.0).collect()
-        } else {
-            crate::patterns::fan(direction, 1, 0.0).collect()
+        let headings: Vec<_> = match foe.kind {
+            2 => crate::patterns::radial(12, 0.0).collect(),
+            3 => crate::patterns::fan(direction, 7, 0.65).collect(),
+            4 => crate::patterns::radial(20, enemy_health.0 * 0.03).collect(),
+            _ => crate::patterns::fan(direction, 1, 0.0).collect(),
         };
         for heading in headings {
             commands.spawn((
@@ -348,13 +371,16 @@ fn use_medkit(
     }
 }
 
+type DeadActors<'w, 's> =
+    Query<'w, 's, (Entity, &'static Transform, &'static Health, &'static Foe), With<Enemy>>;
+
 fn cleanup(
     mut commands: Commands,
     (mut round, mut stats): (ResMut<Round>, ResMut<crate::expedition::Expedition>),
     mut next: ResMut<NextState<GameState>>,
     mut loadout: ResMut<crate::equipment::Loadout>,
     player: Query<(&Transform, &Health), With<Player>>,
-    enemies: Query<(Entity, &Transform, &Health), With<Enemy>>,
+    enemies: DeadActors,
     drops: Query<(Entity, &Transform, &AmmoDrop)>,
 ) {
     if !round.started || round.finished {
@@ -363,16 +389,23 @@ fn cleanup(
     let Some((pose, health)) = player.iter().next() else {
         return;
     };
-    for (entity, enemy_pose, hp) in &enemies {
+    for (entity, enemy_pose, hp, foe) in &enemies {
         if hp.0 > 0.0 {
             continue;
         }
         stats.kills += 1;
+        if foe.kind >= 3 {
+            stats.bosses += 1;
+        }
         commands.entity(entity).despawn();
         commands.spawn((
             AmmoDrop(crate::items::Stack {
-                item: crate::items::ItemId::Scrap,
-                count: 2,
+                item: if foe.kind >= 3 {
+                    crate::items::ItemId::Relic
+                } else {
+                    crate::items::ItemId::Scrap
+                },
+                count: if foe.kind >= 3 { 1 } else { 2 },
             }),
             Sprite::from_color(Color::srgb(0.2, 0.8, 0.9), Vec2::splat(12.0)),
             *enemy_pose,
@@ -504,7 +537,7 @@ fn transition(
         }
     } else {
         world.advance(saved.seed ^ 0x72c4_12b9_7d11_01af);
-        spawn_region(&mut commands, &world);
+        spawn_region(&mut commands, &world, true);
     }
     round.previous = Some(saved);
     round.depth ^= 1;

@@ -13,6 +13,7 @@ pub struct RunBuild {
     observed_kills: u32,
     pub choices: Vec<usize>,
     observed_regions: u32,
+    observed_bosses: u32,
 }
 
 impl RunBuild {
@@ -89,6 +90,9 @@ fn award(stats: Res<Expedition>, mut build: ResMut<RunBuild>) {
         build.grant(75);
     }
     build.observed_regions = stats.regions;
+    let bosses = stats.bosses.saturating_sub(build.observed_bosses);
+    build.observed_bosses = stats.bosses;
+    build.grant(bosses.saturating_mul(125));
 }
 
 pub const NAMES: [&str; 6] = [
