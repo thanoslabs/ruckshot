@@ -48,8 +48,16 @@ fn setup(mut commands: Commands) {
 type HudText<'w, 's> = Query<'w, 's, &'static mut Text2d, (With<Hud>, Without<Message>)>;
 type MessageText<'w, 's> = Query<'w, 's, &'static mut Text2d, (With<Message>, Without<Hud>)>;
 
+type HudState<'w> = (
+    Res<'w, State<GameState>>,
+    Res<'w, crate::seed::SeedSelection>,
+    Res<'w, crate::expedition::Expedition>,
+    Res<'w, crate::extraction::Extraction>,
+    Res<'w, crate::stash::Stash>,
+);
+
 fn hud(
-    (state, seed): (Res<State<GameState>>, Res<crate::seed::SeedSelection>),
+    (state, seed, expedition, extraction, stash): HudState,
     arsenal: Res<Arsenal>,
     loadout: Res<Loadout>,
     players: Query<(&Health, &Defense), With<Player>>,
@@ -67,7 +75,7 @@ fn hud(
             defense.integrity,
             ["PISTOL", "SMG", "SHOTGUN"][i],
             arsenal.magazines[i],
-            arsenal.reserve[i],
+            loadout.storage.count(crate::weapons::ammo_type(i)),
             if arsenal.reload > 0.0 { "RELOAD" } else { "" },
             loadout.grams() as f32 / 1000.0,
             alive
@@ -79,20 +87,39 @@ fn hud(
         }
     }
     let menu = format!(
-        "RUCKSHOT\\nSeed: {} (digits / Backspace / Delete)\\nENTER to play | E loot | M map | F gate",
+        "RUCKSHOT\nSeed: {} | Stash: {} stacks\nK deposit / L withdraw | ENTER deploy\nE loot / H heal / M map / F gate",
         if seed.digits.is_empty() {
             "random"
         } else {
             &seed.digits
-        }
+        },
+        stash.items.len()
     );
+    let result = format!(
+        "{}\nTime {:.0}s | {} kills | {} regions\n{} units banked\nENTER to return to stash",
+        if *state.get() == GameState::Victory {
+            "EXTRACTED"
+        } else {
+            "EXPEDITION LOST"
+        },
+        expedition.seconds,
+        expedition.kills,
+        expedition.regions,
+        expedition.recovered
+    );
+    let countdown = extraction.active.map_or_else(String::new, |index| {
+        format!(
+            "{} extraction: {:.1}s",
+            ["Standard", "Contested", "Conditional"][index],
+            extraction.remaining
+        )
+    });
     let value = match state.get() {
         GameState::Loading => "Loading",
         GameState::Menu => menu.as_str(),
-        GameState::Playing => "",
+        GameState::Playing => countdown.as_str(),
         GameState::Paused => "PAUSED\nESC to resume",
-        GameState::Victory => "ARENA CLEARED\nENTER to play again",
-        GameState::Defeat => "EXPEDITION LOST\nENTER to retry",
+        GameState::Victory | GameState::Defeat => result.as_str(),
     };
     for mut text in &mut message {
         if text.0 != value {

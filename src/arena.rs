@@ -36,7 +36,7 @@ impl Plugin for ArenaPlugin {
         app.init_resource::<Round>()
             .add_systems(
                 Update,
-                (restart, transition, open_crate)
+                (restart, transition, open_crate, use_medkit)
                     .chain()
                     .run_if(in_state(GameState::Playing)),
             )
@@ -84,7 +84,6 @@ fn restart(
         Res<crate::seed::SeedSelection>,
     ),
     mut arsenal: ResMut<Arsenal>,
-    mut loadout: ResMut<crate::equipment::Loadout>,
     mut player: ResetPlayer,
     old: RoundEntities,
 ) {
@@ -107,7 +106,7 @@ fn restart(
     }
     spawn_region(&mut commands, &world);
     *arsenal = Arsenal::default();
-    *loadout = crate::equipment::Loadout::default();
+
     round.started = true;
     round.finished = false;
 }
@@ -326,6 +325,23 @@ fn open_crate(
         && loadout.storage.insert(loot.0)
     {
         commands.entity(entity).despawn();
+    }
+}
+
+fn use_medkit(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut loadout: ResMut<crate::equipment::Loadout>,
+    mut player: Query<&mut Health, With<Player>>,
+) {
+    if !keys.just_pressed(KeyCode::KeyH) {
+        return;
+    }
+    if let Some(mut hp) = player.iter_mut().next()
+        && hp.0 > 0.0
+        && hp.0 < 100.0
+        && loadout.storage.consume(crate::items::ItemId::Medkit, 1) == 1
+    {
+        hp.0 = (hp.0 + 35.0).min(100.0);
     }
 }
 
