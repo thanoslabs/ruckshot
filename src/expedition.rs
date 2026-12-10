@@ -4,6 +4,7 @@ use bevy::prelude::*;
 pub struct Expedition {
     pub seconds: f32,
     pub kills: u32,
+    pub bosses: u32,
     pub regions: u32,
     pub recovered: u32,
 }
@@ -13,6 +14,7 @@ impl Default for Expedition {
         Self {
             seconds: 0.0,
             kills: 0,
+            bosses: 0,
             regions: 1,
             recovered: 0,
         }
