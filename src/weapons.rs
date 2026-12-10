@@ -125,6 +125,7 @@ fn fire(
     mut arsenal: ResMut<Arsenal>,
     players: Query<(Entity, &Transform), With<Player>>,
     mut loadout: ResMut<crate::equipment::Loadout>,
+    build: Res<crate::augments::RunBuild>,
 ) {
     let dt = time.delta_secs();
     arsenal.cooldown = (arsenal.cooldown - dt).max(0.0);
@@ -152,7 +153,7 @@ fn fire(
         && arsenal.magazines[i] < weapon.capacity
         && loadout.storage.count(ammo) > 0
     {
-        arsenal.reload = weapon.reload;
+        arsenal.reload = weapon.reload / build.reload_factor();
         return;
     }
     if !input.fire || arsenal.cooldown > 0.0 || arsenal.magazines[i] == 0 {
@@ -162,7 +163,7 @@ fn fire(
         return;
     };
     arsenal.magazines[i] -= 1;
-    arsenal.cooldown = weapon.interval;
+    arsenal.cooldown = weapon.interval / build.fire_factor();
     let heading = (player.rotation * Vec3::X).truncate();
     for direction in crate::patterns::fan(heading, weapon.pellets, weapon.spread) {
         commands.spawn((
@@ -170,7 +171,7 @@ fn fire(
                 velocity: direction * 650.0,
                 damage: Damage {
                     source,
-                    amount: modified_value(weapon.damage, 0.0, 0.0, 1.0),
+                    amount: modified_value(weapon.damage, 0.0, 0.0, build.damage_factor()),
                     kind: [
                         DamageKind::Kinetic,
                         DamageKind::Thermal,

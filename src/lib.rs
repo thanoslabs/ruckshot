@@ -1,6 +1,7 @@
 use bevy::prelude::*;
 
 mod arena;
+mod augments;
 pub mod combat;
 mod controls;
 pub mod equipment;
@@ -36,6 +37,7 @@ impl Plugin for FoundationPlugin {
     fn build(&self, app: &mut App) {
         app.init_state::<GameState>()
             .init_resource::<equipment::Loadout>()
+            .init_resource::<augments::RunBuild>()
             .init_resource::<extraction::Extraction>()
             .init_resource::<expedition::Expedition>()
             .init_resource::<seed::SeedSelection>()
@@ -44,6 +46,7 @@ impl Plugin for FoundationPlugin {
             .insert_resource(ClearColor(Color::srgb(0.08, 0.10, 0.13)))
             .add_plugins((
                 ControlsPlugin,
+                augments::AugmentPlugin,
                 weapons::WeaponsPlugin,
                 combat::CombatPlugin,
                 arena::ArenaPlugin,
