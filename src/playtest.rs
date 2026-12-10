@@ -54,10 +54,11 @@ type HudState<'w> = (
     Res<'w, crate::expedition::Expedition>,
     Res<'w, crate::extraction::Extraction>,
     Res<'w, crate::stash::Stash>,
+    Res<'w, crate::augments::RunBuild>,
 );
 
 fn hud(
-    (state, seed, expedition, extraction, stash): HudState,
+    (state, seed, expedition, extraction, stash, build): HudState,
     arsenal: Res<Arsenal>,
     loadout: Res<Loadout>,
     players: Query<(&Health, &Defense), With<Player>>,
@@ -69,7 +70,7 @@ fn hud(
         let i = arsenal.selected;
         let alive = enemies.iter().filter(|hp| hp.0 > 0.0).count();
         let value = format!(
-            "HP {:.0}   SHIELD {:.0}   ARMOR {:.0}   |   {} {} / {} {}   |   {:.1} kg   |   {} foes",
+            "HP {:.0}   SHIELD {:.0}   ARMOR {:.0}   |   {} {} / {} {}   |   {:.1} kg   |   {} foes\nLV {}  XP {}/{}",
             hp.0,
             defense.shield,
             defense.integrity,
@@ -78,7 +79,10 @@ fn hud(
             loadout.storage.count(crate::weapons::ammo_type(i)),
             if arsenal.reload > 0.0 { "RELOAD" } else { "" },
             loadout.grams() as f32 / 1000.0,
-            alive
+            alive,
+            build.level + 1,
+            build.xp,
+            build.threshold()
         );
         for mut text in &mut stats {
             if text.0 != value {
@@ -96,7 +100,7 @@ fn hud(
         stash.items.len()
     );
     let result = format!(
-        "{}\nTime {:.0}s | {} kills | {} regions\n{} units banked\nENTER to return to stash",
+        "{}\nTime {:.0}s | {} kills | {} bosses | {} regions\n{} units banked\nENTER to return to stash",
         if *state.get() == GameState::Victory {
             "EXTRACTED"
         } else {
@@ -104,6 +108,7 @@ fn hud(
         },
         expedition.seconds,
         expedition.kills,
+        expedition.bosses,
         expedition.regions,
         expedition.recovered
     );
@@ -114,9 +119,17 @@ fn hud(
             extraction.remaining
         )
     });
+    let offers = build
+        .choices
+        .iter()
+        .enumerate()
+        .map(|(slot, &index)| format!("{}: {}", slot + 4, crate::augments::NAMES[index]))
+        .collect::<Vec<_>>()
+        .join("\n");
     let value = match state.get() {
         GameState::Loading => "Loading",
         GameState::Menu => menu.as_str(),
+        GameState::Playing if extraction.active.is_none() => offers.as_str(),
         GameState::Playing => countdown.as_str(),
         GameState::Paused => "PAUSED\nESC to resume",
         GameState::Victory | GameState::Defeat => result.as_str(),
