@@ -6,8 +6,8 @@
 <title>Ruckshot | Playtest</title>
 
 <script type="module">
-import init, * as bindings from '/ruckshot/ruckshot-df4feddc67a9364c.js';
-const wasm = await init({ module_or_path: '/ruckshot/ruckshot-df4feddc67a9364c_bg.wasm' });
+import init, * as bindings from '/ruckshot/ruckshot-60b0f84a7a609fa3.js';
+const wasm = await init({ module_or_path: '/ruckshot/ruckshot-60b0f84a7a609fa3_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -24,7 +24,7 @@ header span{color:#aab9c5}button{margin-left:auto;background:#344553;color:white
 main{flex:1;min-height:0;position:relative}canvas{display:block;width:100%;height:100%;outline:none}
 #status{position:absolute;top:12px;left:12px;pointer-events:none}
 </style>
-<link rel="modulepreload" href="/ruckshot/ruckshot-df4feddc67a9364c.js" crossorigin="anonymous" integrity="sha384-OR86gCR7hLZNuYTN6elM6RqYLwi+2DIOzDxhHWcxq4LuWebHKZwRxHq8R7MI4SXk"><link rel="preload" href="/ruckshot/ruckshot-df4feddc67a9364c_bg.wasm" crossorigin="anonymous" integrity="sha384-BcTIws/W27iQep3XAn1z67IgzjRq2MtGkRJ6w1DtbDqErmnetIv1nG365FAWY5cW" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="/ruckshot/ruckshot-60b0f84a7a609fa3.js" crossorigin="anonymous" integrity="sha384-6z4Yz+PhsDvemIf5YtFRXpo6+F8gzWeu4BUeRL7/VcRx8lb3LDXXRgyu2Q8lbMTL"><link rel="preload" href="/ruckshot/ruckshot-60b0f84a7a609fa3_bg.wasm" crossorigin="anonymous" integrity="sha384-qq5xmmAvyV7iy7VQok4ofxFr8ACruZH6GmuxfzvllFT/pCk2aSkX56oz7l7jAa8y" as="fetch" type="application/wasm"></head>
 <body>
 <header><strong>RUCKSHOT</strong><span>Enter to start · WASD · mouse · Tab inventory · T reset</span><span id="version"></span><button id="fullscreen">Fullscreen</button></header>
 <main id="stage"><canvas id="ruckshot" tabindex="0"></canvas><div id="status" role="status">Loading game…</div></main>
