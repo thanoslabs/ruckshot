@@ -210,7 +210,7 @@ pub fn animate_player(
         sprite.image = art.player[index].clone();
         sprite.flip_x = facing.x < 0.0;
         sprite.color = if dodge.remaining > 0.0 {
-            if (time.elapsed_secs() * 30.0) as u32 % 2 == 0 {
+            if ((time.elapsed_secs() * 30.0) as u32).is_multiple_of(2) {
                 Color::srgb(2.5, 2.5, 2.5)
             } else {
                 Color::WHITE
@@ -273,11 +273,13 @@ pub fn weapon_visuals(
         _ => 20.0,
     };
     for (mut sprite, mut pose) in &mut weapons {
-        sprite.image = icons.item([
-            crate::items::ItemId::Pistol,
-            crate::items::ItemId::Smg,
-            crate::items::ItemId::Shotgun,
-        ][arsenal.selected]);
+        sprite.image = icons.item(
+            [
+                crate::items::ItemId::Pistol,
+                crate::items::ItemId::Smg,
+                crate::items::ItemId::Shotgun,
+            ][arsenal.selected],
+        );
         sprite.custom_size = Some(Vec2::new(length, length));
         sprite.color = Color::WHITE;
         sprite.flip_y = (player.rotation * Vec3::X).x < 0.0;
