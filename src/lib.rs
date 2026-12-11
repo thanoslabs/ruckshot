@@ -75,7 +75,7 @@ impl Plugin for FoundationPlugin {
             .add_systems(OnEnter(GameState::Defeat), stash::lose)
             .add_systems(Update, stash::prepare.run_if(in_state(GameState::Menu)))
             .add_systems(OnEnter(GameState::Loading), finish_loading)
-            .add_systems(Update, state_controls)
+            .add_systems(Update, (state_controls, camera_zoom))
             .add_systems(
                 Update,
                 expedition::elapsed.run_if(in_state(GameState::Playing)),
@@ -85,7 +85,13 @@ impl Plugin for FoundationPlugin {
 }
 
 fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
-    commands.spawn(Camera2d);
+    commands.spawn((
+        Camera2d,
+        Projection::Orthographic(OrthographicProjection {
+            scale: 0.8,
+            ..OrthographicProjection::default_2d()
+        }),
+    ));
     let art = images.map(|mut images| art::PixelArt::new(&mut images));
     commands
         .spawn((
@@ -151,5 +157,24 @@ fn state_controls(
         }
         GameState::Paused if keys.just_pressed(KeyCode::Escape) => next.set(GameState::Playing),
         _ => {}
+    }
+}
+
+fn camera_zoom(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut cameras: Query<&mut Projection, With<Camera2d>>,
+) {
+    for mut projection in &mut cameras {
+        if let Projection::Orthographic(ortho) = &mut *projection {
+            if keys.just_pressed(KeyCode::Equal) {
+                ortho.scale = (ortho.scale - 0.1).max(0.5);
+            }
+            if keys.just_pressed(KeyCode::Minus) {
+                ortho.scale = (ortho.scale + 0.1).min(1.5);
+            }
+            if keys.just_pressed(KeyCode::Digit0) {
+                ortho.scale = 0.8;
+            }
+        }
     }
 }
