@@ -184,12 +184,20 @@ fn render(
                 commands.spawn((
                     RegionVisual,
                     art.wall_face(Vec2::new(TILE_SIZE, TILE_SIZE * 0.5)),
-                    Transform::from_translation((center - Vec2::Y * TILE_SIZE * 0.25).extend(crate::art::depth(center.y - TILE_SIZE * 0.5) + 0.01)),
+                    Transform::from_translation(
+                        (center - Vec2::Y * TILE_SIZE * 0.25)
+                            .extend(crate::art::depth(center.y - TILE_SIZE * 0.5) + 0.01),
+                    ),
                 ));
                 commands.spawn((
                     RegionVisual,
-                    Sprite::from_color(Color::srgba(0.0, 0.0, 0.0, 0.25), Vec2::new(TILE_SIZE, 6.0)),
-                    Transform::from_translation((center - Vec2::Y * (TILE_SIZE * 0.5 + 3.0)).extend(-4.0)),
+                    Sprite::from_color(
+                        Color::srgba(0.0, 0.0, 0.0, 0.25),
+                        Vec2::new(TILE_SIZE, 6.0),
+                    ),
+                    Transform::from_translation(
+                        (center - Vec2::Y * (TILE_SIZE * 0.5 + 3.0)).extend(-4.0),
+                    ),
                 ));
             }
         }
