@@ -86,7 +86,7 @@ fn hud((state, seed, expedition, extraction, stash, build): HudState, mut messag
     );
     let countdown = extraction.active.map_or_else(String::new, |index| {
         format!(
-            "{} extraction: {:.1}s",
+            "{} EXTRACTION\n{:.1}s remaining",
             ["Standard", "Contested", "Conditional"][index],
             extraction.remaining
         )
@@ -95,9 +95,14 @@ fn hud((state, seed, expedition, extraction, stash, build): HudState, mut messag
         .choices
         .iter()
         .enumerate()
-        .map(|(slot, &index)| format!("{}: {}", slot + 4, crate::augments::NAMES[index]))
+        .map(|(slot, &index)| format!("[{}]  {}  ·  Rank {}/3", slot + 4, crate::augments::NAMES[index], build.ranks[index]))
         .collect::<Vec<_>>()
         .join("\n");
+    let offers = if offers.is_empty() {
+        offers
+    } else {
+        format!("CHOOSE AN AUGMENT\\n\\n{offers}")
+    };
     let value = match state.get() {
         GameState::Loading => "Loading",
         GameState::Menu => menu.as_str(),
