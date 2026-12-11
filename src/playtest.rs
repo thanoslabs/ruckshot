@@ -11,12 +11,15 @@ struct Message;
 struct MenuAction(KeyCode);
 
 #[derive(Component)]
+struct AugmentCard(usize);
+
+#[derive(Component)]
 struct DamageNumber(f32);
 
 impl Plugin for PlaytestPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, setup)
-            .add_systems(Update, (hud, feedback, animate_numbers, menu_buttons, menu_click));
+            .add_systems(Update, (hud, feedback, animate_numbers, menu_buttons, menu_click, augment_cards, augment_click));
     }
 }
 
@@ -62,10 +65,9 @@ type HudState<'w> = (
     Res<'w, crate::expedition::Expedition>,
     Res<'w, crate::extraction::Extraction>,
     Res<'w, crate::stash::Stash>,
-    Res<'w, crate::augments::RunBuild>,
 );
 
-fn hud((state, seed, expedition, extraction, stash, build): HudState, mut message: MessageText) {
+fn hud((state, seed, expedition, extraction, stash): HudState, mut message: MessageText) {
     let menu = format!(
         "RUCKSHOT\nLOADOUT PREPARATION\nSeed: {} | Stash: {} stacks\n\n[K] Deposit     [L] Withdraw\n\n[ENTER] Deploy\n\nE loot / H heal / M map / F gate",
         if seed.digits.is_empty() {
@@ -102,29 +104,10 @@ fn hud((state, seed, expedition, extraction, stash, build): HudState, mut messag
             extraction.remaining
         )
     });
-    let offers = build
-        .choices
-        .iter()
-        .enumerate()
-        .map(|(slot, &index)| {
-            format!(
-                "[{}]  {}  ·  Rank {}/3",
-                slot + 4,
-                crate::augments::NAMES[index],
-                build.ranks[index]
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    let offers = if offers.is_empty() {
-        offers
-    } else {
-        format!("CHOOSE AN AUGMENT\\n\\n{offers}")
-    };
     let value = match state.get() {
         GameState::Loading => "Loading",
         GameState::Menu => menu.as_str(),
-        GameState::Playing if extraction.active.is_none() => offers.as_str(),
+        GameState::Playing if extraction.active.is_none() => "",
         GameState::Playing => countdown.as_str(),
         GameState::Paused => "PAUSED\nESC to resume",
         GameState::Victory | GameState::Defeat => result.as_str(),
@@ -240,6 +223,97 @@ fn menu_click(
                 (GameState::Menu, KeyCode::KeyL) => crate::stash::withdraw(&mut stash, &mut loadout),
                 _ => {}
             }
+        }
+    }
+}
+
+fn augment_cards(
+    mut commands: Commands,
+    state: Res<State<GameState>>,
+    build: Res<crate::augments::RunBuild>,
+    extraction: Res<crate::extraction::Extraction>,
+    icons: Option<Res<crate::hud::Icons>>,
+    old: Query<(Entity, &AugmentCard)>,
+) {
+    let Some(icons) = icons else { return };
+    let visible = *state.get() == GameState::Playing && extraction.active.is_none();
+    if !visible || build.choices.is_empty() {
+        for (entity, _) in &old {
+            commands.entity(entity).despawn();
+        }
+        return;
+    }
+    if old.iter().count() == build.choices.len()
+        && old.iter().all(|(_, card)| build.choices.contains(&card.0))
+        && !state.is_changed()
+    {
+        return;
+    }
+    for (entity, _) in &old {
+        commands.entity(entity).despawn();
+    }
+    for (slot, &index) in build.choices.iter().enumerate() {
+        let item = [
+            crate::items::ItemId::Ammo,
+            crate::items::ItemId::Smg,
+            crate::items::ItemId::Shells,
+            crate::items::ItemId::Scout,
+            crate::items::ItemId::Shield,
+            crate::items::ItemId::Medkit,
+        ][index];
+        commands
+            .spawn((
+                AugmentCard(index),
+                Button,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Percent(20.0 + slot as f32 * 20.0),
+                    top: Val::Percent(25.0),
+                    width: Val::Percent(19.0),
+                    padding: UiRect::all(Val::Px(12.0)),
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::Center,
+                    row_gap: Val::Px(8.0),
+                    ..default()
+                },
+                GlobalZIndex(25),
+                BackgroundColor(Color::srgb(0.12, 0.19, 0.18)),
+            ))
+            .with_children(|p| {
+                p.spawn((
+                    ImageNode::new(icons.item(item)),
+                    Node {
+                        width: Val::Px(48.0),
+                        height: Val::Px(48.0),
+                        ..default()
+                    },
+                ));
+                p.spawn((
+                    Text::new(format!(
+                        "[{}] {}\nRank {} → {}",
+                        slot + 4,
+                        crate::augments::NAMES[index],
+                        build.ranks[index],
+                        build.ranks[index] + 1
+                    )),
+                    TextFont::from_font_size(16.0),
+                ));
+            });
+    }
+}
+
+fn augment_click(
+    mut build: ResMut<crate::augments::RunBuild>,
+    state: Res<State<GameState>>,
+    buttons: Query<(&Interaction, &AugmentCard), Changed<Interaction>>,
+) {
+    if *state.get() != GameState::Playing {
+        return;
+    }
+    for (interaction, card) in &buttons {
+        if *interaction == Interaction::Pressed && build.choices.contains(&card.0) {
+            build.choose(card.0);
+            break;
         }
     }
 }
