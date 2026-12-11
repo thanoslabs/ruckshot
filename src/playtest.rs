@@ -41,10 +41,7 @@ type HudState<'w> = (
     Res<'w, crate::augments::RunBuild>,
 );
 
-fn hud(
-    (state, seed, expedition, extraction, stash, build): HudState,
-    mut message: MessageText,
-) {
+fn hud((state, seed, expedition, extraction, stash, build): HudState, mut message: MessageText) {
     let menu = format!(
         "RUCKSHOT\nSeed: {} | Stash: {} stacks\nK deposit / L withdraw | ENTER deploy\nE loot / H heal / M map / F gate",
         if seed.digits.is_empty() {
@@ -129,10 +126,8 @@ fn animate_numbers(
     }
 }
 
-type AnchorCamera<'w, 's> =
-    Query<'w, 's, &'static Transform, (With<Camera2d>, Without<Message>)>;
-type AnchoredText<'w, 's> =
-    Query<'w, 's, &'static mut Transform, With<Message>>;
+type AnchorCamera<'w, 's> = Query<'w, 's, &'static Transform, (With<Camera2d>, Without<Message>)>;
+type AnchoredText<'w, 's> = Query<'w, 's, &'static mut Transform, With<Message>>;
 
 fn anchor_text(camera: AnchorCamera, mut text: AnchoredText) {
     let Some(camera) = camera.iter().next() else {

@@ -23,10 +23,9 @@ fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
         for x in 0..16 {
             let dx = (x as i32 * 2 - 15).abs();
             let dy = (y as i32 * 2 - 15).abs();
-            let arm = (dx <= 3 && (5..=13).contains(&dy))
-                || (dy <= 3 && (5..=13).contains(&dx));
-            let outline = (dx <= 5 && (3..=15).contains(&dy))
-                || (dy <= 5 && (3..=15).contains(&dx));
+            let arm = (dx <= 3 && (5..=13).contains(&dy)) || (dy <= 3 && (5..=13).contains(&dx));
+            let outline =
+                (dx <= 5 && (3..=15).contains(&dy)) || (dy <= 5 && (3..=15).contains(&dx));
             let color = if arm {
                 [235, 238, 218, 255]
             } else if outline {

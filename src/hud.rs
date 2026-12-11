@@ -429,7 +429,9 @@ fn update(
             Counter::Ammo => format!(
                 "{} / {}",
                 arsenal.magazines[arsenal.selected],
-                loadout.storage.count(crate::weapons::ammo_type(arsenal.selected))
+                loadout
+                    .storage
+                    .count(crate::weapons::ammo_type(arsenal.selected))
             ),
             Counter::Weight => format!("{kg:.1} kg  {used}/{}", usize::from(w) * usize::from(h)),
             Counter::Medkit => loadout.storage.count(ItemId::Medkit).to_string(),
