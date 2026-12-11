@@ -71,8 +71,14 @@ fn hud((state, seed, expedition, extraction, stash, build): HudState, mut messag
         },
         stash.items.len()
     );
+    let recovered = expedition
+        .recovered_items
+        .iter()
+        .map(|stack| format!("{} ×{}", stack.item.definition().name, stack.count))
+        .collect::<Vec<_>>()
+        .join("\n");
     let result = format!(
-        "{}\nTime {:.0}s | {} kills | {} bosses | {} regions\n{} units banked\nENTER to return to stash",
+        "{}\nTime {:.0}s | {} kills | {} bosses | {} regions\n{} units banked\n{}\n\n[ENTER] Return to stash",
         if *state.get() == GameState::Victory {
             "EXTRACTED"
         } else {
@@ -82,7 +88,8 @@ fn hud((state, seed, expedition, extraction, stash, build): HudState, mut messag
         expedition.kills,
         expedition.bosses,
         expedition.regions,
-        expedition.recovered
+        expedition.recovered,
+        recovered
     );
     let countdown = extraction.active.map_or_else(String::new, |index| {
         format!(
