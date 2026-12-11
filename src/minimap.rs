@@ -9,7 +9,6 @@ use crate::{
 
 const BLOCK: usize = 4;
 const WIDTH: usize = SIDE / BLOCK;
-const PIXEL: f32 = 4.0;
 
 #[derive(Resource, Default)]
 struct Discovery {
@@ -17,24 +16,22 @@ struct Discovery {
     seen: Vec<bool>,
     history: std::collections::HashMap<u64, Vec<bool>>,
     origin: Option<(usize, usize)>,
-    open: bool,
+    expanded: bool,
 }
 
 #[derive(Component)]
-struct MapPixel {
-    offset: Vec2,
-}
+struct MapImage;
+
+#[derive(Resource)]
+struct MapTexture(Handle<Image>);
 
 pub struct MinimapPlugin;
 
 impl Plugin for MinimapPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Discovery>().add_systems(
-            PostUpdate,
-            (discover, redraw, anchor)
-                .chain()
-                .before(bevy::transform::TransformSystem::TransformPropagate),
-        );
+        app.init_resource::<Discovery>()
+            .add_systems(Startup, setup)
+            .add_systems(Update, (discover, redraw).chain());
     }
 }
 
@@ -58,13 +55,13 @@ fn discover(
         map.origin = None;
     }
     if *state.get() != GameState::Playing {
-        if map.open {
-            map.open = false;
+        if map.expanded {
+            map.expanded = false;
         }
         return;
     }
     if keys.just_pressed(KeyCode::KeyM) {
-        map.open = !map.open;
+        map.expanded = !map.expanded;
     }
     let Some((x, y)) = player
         .iter()
@@ -85,54 +82,84 @@ fn discover(
     }
 }
 
-fn redraw(
-    mut commands: Commands,
-    map: Res<Discovery>,
-    region: Res<ActiveRegion>,
-    old: Query<Entity, With<MapPixel>>,
-) {
-    if !map.is_changed() {
-        return;
-    }
-    for entity in &old {
-        commands.entity(entity).despawn();
-    }
-    if !map.open {
-        return;
-    }
-    for y in 0..WIDTH {
-        for x in 0..WIDTH {
-            let color = if map.origin == Some((x, y)) {
-                Color::srgb(0.4, 1.0, 0.5)
-            } else if !map.seen[y * WIDTH + x] {
-                Color::srgb(0.04, 0.05, 0.06)
-            } else if (x, y) == (region.0.exit.0 / BLOCK, region.0.exit.1 / BLOCK) {
-                Color::srgb(1.0, 0.75, 0.25)
-            } else {
-                match region.0.tile(x * BLOCK + 2, y * BLOCK + 2) {
-                    Some(Tile::Wall | Tile::Floor) => Color::srgb(0.5, 0.55, 0.6),
-                    Some(Tile::Road) => Color::srgb(0.35, 0.36, 0.3),
-                    _ => Color::srgb(0.15, 0.24, 0.19),
-                }
-            };
-            commands.spawn((
-                MapPixel {
-                    offset: Vec2::new(x as f32 * PIXEL - 64.0, y as f32 * PIXEL - 64.0),
-                },
-                Sprite::from_color(color, Vec2::splat(PIXEL)),
-                Transform::default(),
-            ));
-        }
-    }
-}
-
-type MapCamera<'w, 's> = Query<'w, 's, &'static Transform, (With<Camera2d>, Without<MapPixel>)>;
-
-fn anchor(camera: MapCamera, mut pixels: Query<(&MapPixel, &mut Transform)>) {
-    let Some(camera) = camera.iter().next() else {
+fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
+    let Some(mut images) = images else {
         return;
     };
-    for (pixel, mut pose) in &mut pixels {
-        pose.translation = (camera.translation.truncate() + pixel.offset).extend(45.0);
+    let texture = images.add(crate::art::image(vec![0; 16 * 16 * 4], false));
+    commands.spawn((
+        MapImage,
+        ImageNode::new(texture.clone()),
+        Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(12.0),
+            top: Val::Px(30.0),
+            width: Val::Px(128.0),
+            height: Val::Px(128.0),
+            ..default()
+        },
+        Visibility::Hidden,
+    ));
+    commands.insert_resource(MapTexture(texture));
+}
+
+fn redraw(
+    map: Res<Discovery>,
+    region: Res<ActiveRegion>,
+    state: Res<State<GameState>>,
+    texture: Option<Res<MapTexture>>,
+    images: Option<ResMut<Assets<Image>>>,
+    mut nodes: Query<(&mut Node, &mut Visibility), With<MapImage>>,
+) {
+    for (mut node, mut visibility) in &mut nodes {
+        *visibility = if *state.get() == GameState::Playing {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        let size = if map.expanded { 256.0 } else { 128.0 };
+        node.width = Val::Px(size);
+        node.height = Val::Px(size);
+    }
+    if !map.is_changed() || map.seen.len() != WIDTH * WIDTH {
+        return;
+    }
+    let (Some(texture), Some(mut images)) = (texture, images) else {
+        return;
+    };
+    let mut data = Vec::with_capacity(WIDTH * WIDTH * 4);
+    for y in (0..WIDTH).rev() {
+        for x in 0..WIDTH {
+            let color = if map.origin == Some((x, y)) {
+                [239, 215, 144, 255]
+            } else if !map.seen[y * WIDTH + x] {
+                [16, 21, 23, 255]
+            } else if (x, y) == (region.0.exit.0 / BLOCK, region.0.exit.1 / BLOCK) {
+                [228, 173, 91, 255]
+            } else if [(4, 16), (28, 16), (16, 4)].contains(&(x, y)) {
+                [118, 195, 145, 255]
+            } else {
+                match region.0.tile(x * BLOCK + 2, y * BLOCK + 2) {
+                    Some(Tile::Wall | Tile::Floor) => [111, 126, 121, 255],
+                    Some(Tile::Road) => [84, 94, 85, 255],
+                    _ => [42, 62, 49, 255],
+                }
+            };
+            data.extend(color);
+        }
+    }
+    if let Some(image) = images.get_mut(&texture.0) {
+        *image = Image::new(
+            bevy::render::render_resource::Extent3d {
+                width: WIDTH as u32,
+                height: WIDTH as u32,
+                depth_or_array_layers: 1,
+            },
+            bevy::render::render_resource::TextureDimension::D2,
+            data,
+            bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb,
+            bevy::asset::RenderAssetUsages::default(),
+        );
+        image.sampler = bevy::image::ImageSampler::nearest();
     }
 }

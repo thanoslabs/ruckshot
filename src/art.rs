@@ -33,7 +33,7 @@ pub struct PixelArt {
     wall_face: Handle<Image>,
 }
 
-fn image(data: Vec<u8>, repeat: bool) -> Image {
+pub(crate) fn image(data: Vec<u8>, repeat: bool) -> Image {
     let mut image = Image::new(
         Extent3d {
             width: 16,

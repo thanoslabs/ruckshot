@@ -22,11 +22,11 @@ struct AmmoDrop(crate::items::Stack);
 struct LootCrate(crate::items::Stack);
 
 #[derive(Resource, Default)]
-struct Round {
+pub(crate) struct Round {
     started: bool,
     finished: bool,
     previous: Option<RegionSnapshot>,
-    depth: u8,
+    pub(crate) depth: u8,
 }
 
 pub struct ArenaPlugin;

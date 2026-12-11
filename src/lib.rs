@@ -5,9 +5,11 @@ mod art;
 mod augments;
 pub mod combat;
 mod controls;
+mod crosshair;
 pub mod equipment;
 mod expedition;
 mod extraction;
+mod hud;
 pub mod inventory;
 mod inventory_ui;
 pub mod items;
@@ -55,6 +57,8 @@ impl Plugin for FoundationPlugin {
                 playtest::PlaytestPlugin,
                 world_view::WorldPlugin,
                 minimap::MinimapPlugin,
+                hud::HudPlugin,
+                crosshair::CrosshairPlugin,
             ))
             .add_systems(Startup, (setup, stash::restore))
             .add_systems(
