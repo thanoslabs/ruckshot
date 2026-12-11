@@ -88,6 +88,22 @@ pub fn prepare(
     }
 }
 
+pub(crate) fn deposit(stash: &mut Stash, loadout: &mut Loadout) {
+    if let Some(stack) = loadout.storage.remove(0) {
+        stash.items.push(stack);
+        save(stash);
+    }
+}
+
+pub(crate) fn withdraw(stash: &mut Stash, loadout: &mut Loadout) {
+    if let Some(stack) = stash.items.last().copied()
+        && loadout.storage.insert(stack)
+    {
+        stash.items.pop();
+        save(stash);
+    }
+}
+
 pub fn lose(mut loadout: ResMut<Loadout>) {
     *loadout = Loadout::default();
 }
