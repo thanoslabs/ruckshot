@@ -21,39 +21,6 @@ pub struct PixelArt {
     wall_face: Handle<Image>,
 }
 
-const BODY: [&str; 16] = [
-    "................",
-    "....ooooooo.....",
-    "...ohhhhhhhho...",
-    "..ohHHhhhhhho...",
-    "..ohhhhhhhhho...",
-    "..ohsssssssho...",
-    "..osesssseso....",
-    "..osssssssso....",
-    "...osSSSSso.....",
-    "...oowwwwoo.....",
-    "..oswwwwwwwso...",
-    "..oowwwwwwoo....",
-    "...obbbbbbo.....",
-    "...obbobbo......",
-    "...ooo.ooo......",
-    "................",
-];
-
-fn pixel(c: u8) -> [u8; 4] {
-    match c {
-        b'o' => [25, 30, 32, 255],
-        b'h' => [83, 54, 40, 255],
-        b'H' => [125, 83, 54, 255],
-        b's' => [228, 164, 110, 255],
-        b'S' => [187, 119, 78, 255],
-        b'e' => [35, 29, 28, 255],
-        b'w' => [218, 211, 190, 255],
-        b'b' => [65, 82, 101, 255],
-        _ => [0, 0, 0, 0],
-    }
-}
-
 fn image(data: Vec<u8>, repeat: bool) -> Image {
     let mut image = Image::new(
         Extent3d {
@@ -77,28 +44,17 @@ fn image(data: Vec<u8>, repeat: bool) -> Image {
 
 impl PixelArt {
     pub fn new(images: &mut Assets<Image>) -> Self {
-        let player = std::array::from_fn(|frame| {
-            let mut data = Vec::new();
-            for (y, row) in BODY.iter().enumerate() {
-                for (x, c) in row.bytes().enumerate() {
-                    let c = if y >= 13 && frame != 0 {
-                        let left = (3..6).contains(&x);
-                        let right = (7..10).contains(&x);
-                        if (left && frame == 1) || (right && frame == 2) {
-                            if y == 13 { b'.' } else { b'o' }
-                        } else if (left || right) && y == 15 {
-                            b'o'
-                        } else {
-                            c
-                        }
-                    } else {
-                        c
-                    };
-                    data.extend(pixel(c));
-                }
-            }
-            images.add(image(data, false))
-        });
+        let sprite = Image::from_buffer(
+            include_bytes!("../assets/player/civvie.png"),
+            bevy::image::ImageType::Extension("png"),
+            bevy::image::CompressedImageFormats::NONE,
+            true,
+            ImageSampler::Descriptor(ImageSamplerDescriptor::nearest()),
+            RenderAssetUsages::default(),
+        )
+        .expect("embedded Civvie PNG must decode");
+        let handle = images.add(sprite);
+        let player = std::array::from_fn(|_| handle.clone());
         let terrain = std::array::from_fn(|kind| {
             let mut data = Vec::new();
             for y in 0..16 {
@@ -196,7 +152,8 @@ pub fn animate_player(
     };
     for (mut body, mut sprite) in &mut bodies {
         body.rotation = pose.rotation.inverse();
-        body.translation = pose.rotation.inverse() * Vec3::new(0.0, 5.0, 0.1);
+        let bob = if moving && frame == 1 { 1.0 } else { 0.0 };
+        body.translation = pose.rotation.inverse() * Vec3::new(0.0, 5.0 + bob, 0.1);
         sprite.image = art.player[frame].clone();
         sprite.flip_x = (pose.rotation * Vec3::X).x < 0.0;
         sprite.color = if dodge.remaining > 0.0 {
