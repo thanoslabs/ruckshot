@@ -37,7 +37,23 @@ enum Counter {
 struct WeaponIcon;
 
 #[derive(Resource)]
-struct Icons([Handle<Image>; 8]);
+pub(crate) struct Icons([Handle<Image>; 8]);
+
+impl Icons {
+    pub(crate) fn item(&self, item: ItemId) -> Handle<Image> {
+        let index = match item {
+            ItemId::Pistol => 3,
+            ItemId::Smg => 4,
+            ItemId::Shotgun => 5,
+            ItemId::Medkit => 6,
+            ItemId::Armor => 2,
+            ItemId::Shield => 1,
+            ItemId::Scout | ItemId::Field | ItemId::Hauler => 7,
+            ItemId::Ammo | ItemId::Shells | ItemId::Scrap | ItemId::Relic => 7,
+        };
+        self.0[index].clone()
+    }
+}
 
 const MASKS: [[&str; 10]; 8] = [
     [
