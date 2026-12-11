@@ -16,7 +16,7 @@ pub struct PlayerBody;
 
 #[derive(Resource)]
 pub struct PixelArt {
-    pub player: [Handle<Image>; 3],
+    pub player: [Handle<Image>; 5],
     terrain: [Handle<Image>; 5],
     wall_face: Handle<Image>,
 }
@@ -44,17 +44,26 @@ fn image(data: Vec<u8>, repeat: bool) -> Image {
 
 impl PixelArt {
     pub fn new(images: &mut Assets<Image>) -> Self {
-        let sprite = Image::from_buffer(
+        let frames: [&[u8]; 5] = [
             include_bytes!("../assets/player/civvie.png"),
-            bevy::image::ImageType::Extension("png"),
-            bevy::image::CompressedImageFormats::NONE,
-            true,
-            ImageSampler::Descriptor(ImageSamplerDescriptor::nearest()),
-            RenderAssetUsages::default(),
-        )
-        .expect("embedded Civvie PNG must decode");
-        let handle = images.add(sprite);
-        let player = std::array::from_fn(|_| handle.clone());
+            include_bytes!("../assets/player/walk1.png"),
+            include_bytes!("../assets/player/walk2.png"),
+            include_bytes!("../assets/player/side.png"),
+            include_bytes!("../assets/player/rear.png"),
+        ];
+        let player = frames.map(|bytes| {
+            images.add(
+                Image::from_buffer(
+                    bytes,
+                    bevy::image::ImageType::Extension("png"),
+                    bevy::image::CompressedImageFormats::NONE,
+                    true,
+                    ImageSampler::Descriptor(ImageSamplerDescriptor::nearest()),
+                    RenderAssetUsages::default(),
+                )
+                .expect("embedded Civvie PNG must decode"),
+            )
+        });
         let terrain = std::array::from_fn(|kind| {
             let mut data = Vec::new();
             for y in 0..16 {
@@ -154,8 +163,17 @@ pub fn animate_player(
         body.rotation = pose.rotation.inverse();
         let bob = if moving && frame == 1 { 1.0 } else { 0.0 };
         body.translation = pose.rotation.inverse() * Vec3::new(0.0, 5.0 + bob, 0.1);
-        sprite.image = art.player[frame].clone();
-        sprite.flip_x = (pose.rotation * Vec3::X).x < 0.0;
+        let aim = (pose.rotation * Vec3::X).truncate();
+        let facing = if moving { input.movement } else { aim };
+        let index = if facing.y > facing.x.abs() {
+            4
+        } else if facing.x.abs() > facing.y.abs() {
+            3
+        } else {
+            frame
+        };
+        sprite.image = art.player[index].clone();
+        sprite.flip_x = facing.x < 0.0;
         sprite.color = if dodge.remaining > 0.0 {
             Color::srgb(0.7, 0.9, 1.0)
         } else {

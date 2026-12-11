@@ -212,11 +212,16 @@ fn render(
                 Tile::Door => Color::srgb(0.38, 0.34, 0.25),
             };
             let size = Vec2::new((x - start) as f32 * TILE_SIZE, TILE_SIZE);
-            let sprite = if let Some(art) = &art {
+            let mut sprite = if let Some(art) = &art {
                 art.terrain_sprite(tile, size)
             } else {
                 Sprite::from_color(color, size)
             };
+            if matches!(tile, Tile::Ground | Tile::Road | Tile::Floor) {
+                let variation = ((region.seed() ^ (y as u64 * 73 + start as u64 * 31)) % 7) as f32;
+                let shade = 0.94 + variation * 0.01;
+                sprite.color = Color::srgb(shade, shade, shade);
+            }
             commands.spawn((
                 RegionVisual,
                 sprite,
