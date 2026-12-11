@@ -88,7 +88,7 @@ fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
     commands.spawn((
         Camera2d,
         Projection::Orthographic(OrthographicProjection {
-            scale: 0.8,
+            scale: 0.4,
             ..OrthographicProjection::default_2d()
         }),
     ));
@@ -167,13 +167,13 @@ fn camera_zoom(
     for mut projection in &mut cameras {
         if let Projection::Orthographic(ortho) = &mut *projection {
             if keys.just_pressed(KeyCode::Equal) {
-                ortho.scale = (ortho.scale - 0.1).max(0.5);
+                ortho.scale = (ortho.scale - 0.05).max(0.25);
             }
             if keys.just_pressed(KeyCode::Minus) {
-                ortho.scale = (ortho.scale + 0.1).min(1.5);
+                ortho.scale = (ortho.scale + 0.05).min(1.5);
             }
             if keys.just_pressed(KeyCode::Digit0) {
-                ortho.scale = 0.8;
+                ortho.scale = 0.4;
             }
         }
     }
