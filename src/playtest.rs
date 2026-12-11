@@ -50,7 +50,8 @@ fn setup(mut commands: Commands, images: Option<Res<Assets<Image>>>) {
         });
 }
 
-type MessageText<'w, 's> = Query<'w, 's, (&'static mut Text, &'static mut Visibility), With<Message>>;
+type MessageText<'w, 's> =
+    Query<'w, 's, (&'static mut Text, &'static mut Visibility), With<Message>>;
 
 type HudState<'w> = (
     Res<'w, State<GameState>>,
@@ -102,7 +103,14 @@ fn hud((state, seed, expedition, extraction, stash, build): HudState, mut messag
         .choices
         .iter()
         .enumerate()
-        .map(|(slot, &index)| format!("[{}]  {}  ·  Rank {}/3", slot + 4, crate::augments::NAMES[index], build.ranks[index]))
+        .map(|(slot, &index)| {
+            format!(
+                "[{}]  {}  ·  Rank {}/3",
+                slot + 4,
+                crate::augments::NAMES[index],
+                build.ranks[index]
+            )
+        })
         .collect::<Vec<_>>()
         .join("\n");
     let offers = if offers.is_empty() {
