@@ -151,6 +151,7 @@ fn render(
     mut commands: Commands,
     region: Res<ActiveRegion>,
     old: Query<Entity, With<RegionVisual>>,
+    art: Option<Res<crate::art::PixelArt>>,
 ) {
     for entity in &old {
         commands.entity(entity).despawn();
@@ -169,6 +170,70 @@ fn render(
             Transform::from_translation(position.extend(-3.0)),
         ));
     }
+    // Wall faces occupy the southern half of exposed wall cells.
+    // Keep the visual footprint inside the existing collision grid.
+    if let Some(art) = &art {
+        for y in 1..SIDE {
+            for x in 0..SIDE {
+                if region.0.tiles[y * SIDE + x] != Tile::Wall
+                    || region.0.tiles[(y - 1) * SIDE + x] == Tile::Wall
+                {
+                    continue;
+                }
+                let center = (Vec2::new(x as f32, y as f32) - Vec2::splat(63.5)) * TILE_SIZE;
+                commands.spawn((
+                    RegionVisual,
+                    art.wall_face(Vec2::new(TILE_SIZE, TILE_SIZE * 0.5)),
+                    Transform::from_translation(
+                        (center - Vec2::Y * TILE_SIZE * 0.25)
+                            .extend(crate::art::depth(center.y - TILE_SIZE * 0.5) + 0.01),
+                    ),
+                ));
+                commands.spawn((
+                    RegionVisual,
+                    Sprite::from_color(
+                        Color::srgba(0.0, 0.0, 0.0, 0.25),
+                        Vec2::new(TILE_SIZE, 6.0),
+                    ),
+                    Transform::from_translation(
+                        (center - Vec2::Y * (TILE_SIZE * 0.5 + 3.0)).extend(-4.0),
+                    ),
+                ));
+            }
+        }
+    }
+    // Edge highlights join adjacent caps without changing collision.
+    if art.is_some() {
+        for y in 0..SIDE {
+            for x in 0..SIDE {
+                if region.0.tiles[y * SIDE + x] != Tile::Wall {
+                    continue;
+                }
+                let center = (Vec2::new(x as f32, y as f32) - Vec2::splat(63.5)) * TILE_SIZE;
+                let z = crate::art::depth(center.y - TILE_SIZE * 0.5) + 0.02;
+                for (exposed, offset, size) in [
+                    (
+                        x == 0 || region.0.tiles[y * SIDE + x - 1] != Tile::Wall,
+                        Vec2::new(-15.0, 8.0),
+                        Vec2::new(2.0, 16.0),
+                    ),
+                    (
+                        x + 1 == SIDE || region.0.tiles[y * SIDE + x + 1] != Tile::Wall,
+                        Vec2::new(15.0, 8.0),
+                        Vec2::new(2.0, 16.0),
+                    ),
+                ] {
+                    if exposed {
+                        commands.spawn((
+                            RegionVisual,
+                            Sprite::from_color(Color::srgb(0.43, 0.47, 0.42), size),
+                            Transform::from_translation((center + offset).extend(z)),
+                        ));
+                    }
+                }
+            }
+        }
+    }
     // Merge horizontal runs to avoid one sprite per tile.
     for y in 0..SIDE {
         let mut x = 0;
@@ -186,13 +251,28 @@ fn render(
                 Tile::Wall => Color::srgb(0.49, 0.55, 0.58),
                 Tile::Door => Color::srgb(0.38, 0.34, 0.25),
             };
+            let size = Vec2::new((x - start) as f32 * TILE_SIZE, TILE_SIZE);
+            let mut sprite = if let Some(art) = &art {
+                art.terrain_sprite(tile, size)
+            } else {
+                Sprite::from_color(color, size)
+            };
+            if matches!(tile, Tile::Ground | Tile::Road | Tile::Floor) {
+                let variation = ((region.seed() ^ (y as u64 * 73 + start as u64 * 31)) % 7) as f32;
+                let shade = 0.94 + variation * 0.01;
+                sprite.color = Color::srgb(shade, shade, shade);
+            }
             commands.spawn((
                 RegionVisual,
-                Sprite::from_color(color, Vec2::new((x - start) as f32 * TILE_SIZE, TILE_SIZE)),
+                sprite,
                 Transform::from_xyz(
                     ((start + x) as f32 / 2.0 - 64.0) * TILE_SIZE,
                     (y as f32 + 0.5 - 64.0) * TILE_SIZE,
-                    -5.0,
+                    if tile == Tile::Wall {
+                        crate::art::depth((y as f32 - 64.0) * TILE_SIZE)
+                    } else {
+                        -5.0
+                    },
                 ),
             ));
         }
