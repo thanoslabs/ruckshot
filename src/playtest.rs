@@ -8,12 +8,15 @@ pub struct PlaytestPlugin;
 struct Message;
 
 #[derive(Component)]
+struct MenuAction(KeyCode);
+
+#[derive(Component)]
 struct DamageNumber(f32);
 
 impl Plugin for PlaytestPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, setup)
-            .add_systems(Update, (hud, feedback, animate_numbers));
+            .add_systems(Update, (hud, feedback, animate_numbers, menu_buttons, menu_click));
     }
 }
 
@@ -167,6 +170,76 @@ fn animate_numbers(
         pose.translation.y += time.delta_secs() * 35.0;
         if number.0 <= 0.0 {
             commands.entity(entity).despawn();
+        }
+    }
+}
+
+fn menu_buttons(
+    mut commands: Commands,
+    state: Res<State<GameState>>,
+    old: Query<Entity, With<MenuAction>>,
+    icons: Option<Res<crate::hud::Icons>>,
+) {
+    if !state.is_changed() || icons.is_none() {
+        return;
+    }
+    for entity in &old {
+        commands.entity(entity).despawn();
+    }
+    let actions: &[(&str, KeyCode)] = match state.get() {
+        GameState::Menu => &[
+            ("Deposit", KeyCode::KeyK),
+            ("Withdraw", KeyCode::KeyL),
+            ("Deploy", KeyCode::Enter),
+        ],
+        GameState::Paused => &[("Resume", KeyCode::Escape)],
+        GameState::Victory | GameState::Defeat => &[("Return", KeyCode::Enter)],
+        _ => &[],
+    };
+    for (i, &(name, key)) in actions.iter().enumerate() {
+        commands
+            .spawn((
+                MenuAction(key),
+                Button,
+                Node {
+                    position_type: PositionType::Absolute,
+                    bottom: Val::Px(60.0),
+                    left: Val::Px(20.0 + i as f32 * 124.0),
+                    width: Val::Px(116.0),
+                    height: Val::Px(42.0),
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+                GlobalZIndex(30),
+                BackgroundColor(Color::srgb(0.22, 0.32, 0.29)),
+            ))
+            .with_children(|p| {
+                p.spawn((Text::new(name), TextFont::from_font_size(16.0)));
+            });
+    }
+}
+
+fn menu_click(
+    mut next: ResMut<NextState<GameState>>,
+    state: Res<State<GameState>>,
+    mut stash: ResMut<crate::stash::Stash>,
+    mut loadout: ResMut<crate::equipment::Loadout>,
+    buttons: Query<(&Interaction, &MenuAction), Changed<Interaction>>,
+) {
+    for (interaction, action) in &buttons {
+        if *interaction == Interaction::Pressed {
+            match (state.get(), action.0) {
+                (GameState::Menu, KeyCode::Enter) | (GameState::Paused, KeyCode::Escape) => {
+                    next.set(GameState::Playing);
+                }
+                (GameState::Victory | GameState::Defeat, KeyCode::Enter) => {
+                    next.set(GameState::Menu);
+                }
+                (GameState::Menu, KeyCode::KeyK) => crate::stash::deposit(&mut stash, &mut loadout),
+                (GameState::Menu, KeyCode::KeyL) => crate::stash::withdraw(&mut stash, &mut loadout),
+                _ => {}
+            }
         }
     }
 }
