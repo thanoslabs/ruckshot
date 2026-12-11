@@ -7,6 +7,7 @@ pub struct Expedition {
     pub bosses: u32,
     pub regions: u32,
     pub recovered: u32,
+    pub recovered_items: Vec<crate::items::Stack>,
 }
 
 impl Default for Expedition {
@@ -17,6 +18,7 @@ impl Default for Expedition {
             bosses: 0,
             regions: 1,
             recovered: 0,
+            recovered_items: Vec::new(),
         }
     }
 }
