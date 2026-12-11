@@ -1,9 +1,6 @@
 use bevy::prelude::*;
 
-use crate::{
-    GameState,
-    combat::{HitResolved},
-};
+use crate::{GameState, combat::HitResolved};
 
 pub struct PlaytestPlugin;
 
