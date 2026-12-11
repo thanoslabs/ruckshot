@@ -184,7 +184,7 @@ fn render(
                 commands.spawn((
                     RegionVisual,
                     art.wall_face(Vec2::new(TILE_SIZE, TILE_SIZE * 0.5)),
-                    Transform::from_translation((center - Vec2::Y * TILE_SIZE * 0.25).extend(-4.0)),
+                    Transform::from_translation((center - Vec2::Y * TILE_SIZE * 0.25).extend(crate::art::depth(center.y - TILE_SIZE * 0.5) + 0.01)),
                 ));
                 commands.spawn((
                     RegionVisual,
@@ -228,7 +228,11 @@ fn render(
                 Transform::from_xyz(
                     ((start + x) as f32 / 2.0 - 64.0) * TILE_SIZE,
                     (y as f32 + 0.5 - 64.0) * TILE_SIZE,
-                    -5.0,
+                    if tile == Tile::Wall {
+                        crate::art::depth((y as f32 - 64.0) * TILE_SIZE)
+                    } else {
+                        -5.0
+                    },
                 ),
             ));
         }

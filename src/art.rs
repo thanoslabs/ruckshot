@@ -14,6 +14,15 @@ use crate::{
 #[derive(Component)]
 pub struct PlayerBody;
 
+#[derive(Component)]
+pub struct PlayerShadow;
+
+#[derive(Component)]
+pub struct PlayerPack;
+
+#[derive(Component)]
+pub struct PlayerWeapon;
+
 #[derive(Resource)]
 pub struct PixelArt {
     pub player: [Handle<Image>; 5],
@@ -179,5 +188,51 @@ pub fn animate_player(
         } else {
             Color::WHITE
         };
+    }
+}
+
+pub fn equipment_visuals(
+    loadout: Res<crate::equipment::Loadout>,
+    player: Query<&Transform, (With<Player>, Without<PlayerPack>, Without<PlayerShadow>)>,
+    mut packs: Query<(&mut Transform, &mut Sprite), (With<PlayerPack>, Without<PlayerShadow>)>,
+    mut shadows: Query<&mut Transform, (With<PlayerShadow>, Without<PlayerPack>)>,
+) {
+    let Some(pose) = player.iter().next() else {
+        return;
+    };
+    let inverse = pose.rotation.inverse();
+    for (mut transform, mut sprite) in &mut packs {
+        let size = match loadout.pack {
+            crate::items::ItemId::Hauler => 20.0,
+            crate::items::ItemId::Field => 16.0,
+            _ => 12.0,
+        };
+        sprite.custom_size = Some(Vec2::new(size, 12.0));
+        transform.rotation = inverse;
+        transform.translation = inverse * Vec3::new(-6.0, 0.0, 0.05);
+    }
+    for mut transform in &mut shadows {
+        transform.rotation = inverse;
+        transform.translation = inverse * Vec3::new(0.0, -10.0, -0.1);
+    }
+}
+
+pub fn depth(y: f32) -> f32 {
+    -y * 0.001
+}
+
+pub fn sort_player(mut player: Query<&mut Transform, With<Player>>) {
+    for mut pose in &mut player {
+        pose.translation.z = depth(pose.translation.y);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn southern_objects_draw_in_front() {
+        assert!(depth(-32.0) > depth(32.0));
     }
 }

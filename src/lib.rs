@@ -57,7 +57,7 @@ impl Plugin for FoundationPlugin {
                 minimap::MinimapPlugin,
             ))
             .add_systems(Startup, (setup, stash::restore))
-            .add_systems(Update, art::animate_player)
+            .add_systems(Update, (art::animate_player, art::equipment_visuals, art::sort_player))
             .add_systems(OnEnter(GameState::Victory), stash::bank)
             .add_systems(OnEnter(GameState::Defeat), stash::lose)
             .add_systems(Update, stash::prepare.run_if(in_state(GameState::Menu)))
@@ -85,6 +85,16 @@ fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
         .with_children(|parent| {
             if let Some(art) = &art {
                 parent.spawn((
+                    art::PlayerShadow,
+                    Sprite::from_color(Color::srgba(0.0, 0.0, 0.0, 0.22), Vec2::new(22.0, 7.0)),
+                    Transform::from_xyz(0.0, -10.0, -0.1),
+                ));
+                parent.spawn((
+                    art::PlayerPack,
+                    Sprite::from_color(Color::srgb(0.34, 0.29, 0.20), Vec2::new(12.0, 12.0)),
+                    Transform::from_xyz(-6.0, 0.0, 0.05),
+                ));
+                parent.spawn((
                     art::PlayerBody,
                     Sprite {
                         image: art.player[0].clone(),
@@ -95,6 +105,7 @@ fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
                 ));
             }
             parent.spawn((
+                art::PlayerWeapon,
                 Sprite::from_color(Color::srgb(0.85, 0.9, 0.92), Vec2::new(18.0, 6.0)),
                 Transform::from_xyz(14.0, 0.0, 0.5),
             ));
