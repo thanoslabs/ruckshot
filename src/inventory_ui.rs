@@ -112,6 +112,7 @@ fn draw(
     old: Query<Entity, With<InventoryVisual>>,
     state: Res<State<GameState>>,
     camera: Query<Ref<Transform>, With<Camera2d>>,
+    icons: Option<Res<crate::hud::Icons>>,
 ) {
     let Some(camera) = camera.iter().next() else {
         return;
@@ -181,18 +182,35 @@ fn draw(
                 ),
             ));
         }
+        let d = p.stack.item.definition();
+        let (width, height) = if p.rotated {
+            (d.height, d.width)
+        } else {
+            (d.width, d.height)
+        };
+        let center = Vec2::new(
+            camera.translation.x + LEFT + (f32::from(p.x) + f32::from(width) / 2.0) * CELL,
+            camera.translation.y + TOP - (f32::from(p.y) + f32::from(height) / 2.0) * CELL,
+        );
+        if let Some(icons) = &icons {
+            commands.spawn((
+                InventoryVisual,
+                Sprite {
+                    image: icons.item(p.stack.item),
+                    custom_size: Some(Vec2::splat(CELL - 8.0)),
+                    ..default()
+                },
+                Transform::from_translation(center.extend(22.0)),
+            ));
+        }
         commands.spawn((
             InventoryVisual,
-            Text2d::new(format!(
-                "{} x{}",
-                p.stack.item.definition().name,
-                p.stack.count
-            )),
-            TextFont::from_font_size(11.0),
+            Text2d::new(p.stack.count.to_string()),
+            TextFont::from_font_size(12.0),
             Transform::from_xyz(
-                camera.translation.x + LEFT + (f32::from(p.x) + 0.5) * CELL,
-                camera.translation.y + TOP - (f32::from(p.y) + 0.5) * CELL,
-                22.0,
+                center.x + f32::from(width) * CELL / 2.0 - 10.0,
+                center.y - f32::from(height) * CELL / 2.0 + 9.0,
+                22.5,
             ),
         ));
     }
