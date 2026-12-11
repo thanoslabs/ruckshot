@@ -31,13 +31,14 @@ enum Counter {
     Medkit,
     Level,
     Region,
+    Stamina,
 }
 
 #[derive(Component)]
 struct WeaponIcon;
 
 #[derive(Resource)]
-pub(crate) struct Icons([Handle<Image>; 8]);
+pub(crate) struct Icons([Handle<Image>; 14]);
 
 impl Icons {
     pub(crate) fn item(&self, item: ItemId) -> Handle<Image> {
@@ -48,14 +49,19 @@ impl Icons {
             ItemId::Medkit => 6,
             ItemId::Armor => 2,
             ItemId::Shield => 1,
-            ItemId::Scout | ItemId::Field | ItemId::Hauler => 7,
-            ItemId::Ammo | ItemId::Shells | ItemId::Scrap | ItemId::Relic => 7,
+            ItemId::Scout => 7,
+            ItemId::Ammo => 8,
+            ItemId::Shells => 9,
+            ItemId::Scrap => 10,
+            ItemId::Relic => 11,
+            ItemId::Field => 12,
+            ItemId::Hauler => 13,
         };
         self.0[index].clone()
     }
 }
 
-const MASKS: [[&str; 10]; 8] = [
+const MASKS: [[&str; 10]; 14] = [
     [
         "................",
         "................",
@@ -152,6 +158,78 @@ const MASKS: [[&str; 10]; 8] = [
         "...##########...",
         "................",
     ],
+    [
+        "................",
+        "...##..##..##...",
+        "..####.##.####..",
+        "..####.##.####..",
+        "..####.##.####..",
+        "..####.##.####..",
+        "..####.##.####..",
+        "..####.##.####..",
+        "..####.##.####..",
+        "................",
+    ],
+    [
+        "................",
+        "..####..####....",
+        "..####..####....",
+        "..####..####....",
+        "..####..####....",
+        "..####..####....",
+        "..####..####....",
+        "..####..####....",
+        "..####..####....",
+        "................",
+    ],
+    [
+        "................",
+        "..#####.........",
+        "..##.##..#####..",
+        "..#####..##.##..",
+        ".....##..#####..",
+        "...########.....",
+        "...##...##......",
+        "...#######......",
+        "................",
+        "................",
+    ],
+    [
+        "................",
+        ".......##.......",
+        ".....######.....",
+        "....########....",
+        "...##########...",
+        "...##########...",
+        "....########....",
+        ".....######.....",
+        ".......##.......",
+        "................",
+    ],
+    [
+        ".....######.....",
+        ".....#....#.....",
+        "..############..",
+        ".##############.",
+        ".##############.",
+        ".##############.",
+        ".##############.",
+        ".##############.",
+        "..############..",
+        "................",
+    ],
+    [
+        "....########....",
+        "....#......#....",
+        ".##############.",
+        "################",
+        "################",
+        "################",
+        "################",
+        "################",
+        ".##############.",
+        "................",
+    ],
 ];
 
 fn icon_data(index: usize) -> Vec<u8> {
@@ -164,6 +242,12 @@ fn icon_data(index: usize) -> Vec<u8> {
         [173, 187, 188],
         [218, 216, 192],
         [179, 153, 105],
+        [214, 180, 100],
+        [192, 78, 60],
+        [145, 155, 159],
+        [95, 205, 192],
+        [116, 143, 104],
+        [139, 120, 95],
     ];
     let mut data = vec![0; 16 * 16 * 4];
     for (y, row) in MASKS[index].iter().enumerate() {
@@ -295,6 +379,7 @@ fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
                     bg,
                 ))
                 .with_children(|p| {
+                    p.spawn((Counter::Stamina, label("DODGE", 12.0)));
                     for (i, meter, color, height) in [
                         (0, Meter::Health, Color::srgb(0.81, 0.33, 0.30), 12.0),
                         (1, Meter::Shield, Color::srgb(0.39, 0.68, 0.85), 8.0),
@@ -405,7 +490,7 @@ type HudResources<'w> = (
 
 fn update(
     (state, arsenal, loadout, build, round, icons): HudResources,
-    player: Query<(&Health, &Defense), With<Player>>,
+    player: Query<(&Health, &Defense, &crate::controls::Dodge), With<Player>>,
     mut roots: Query<&mut Visibility, With<HudRoot>>,
     mut meters: Query<(&Meter, &mut Node, &mut BackgroundColor)>,
     mut counters: Query<(&Counter, &mut Text)>,
@@ -418,7 +503,7 @@ fn update(
             Visibility::Hidden
         };
     }
-    let Some((health, defense)) = player.iter().next() else {
+    let Some((health, defense, dodge)) = player.iter().next() else {
         return;
     };
     let kg = loadout.grams() as f32 / 1000.0;
@@ -462,6 +547,7 @@ fn update(
             Counter::Weight => format!("{kg:.1} kg  {used}/{}", usize::from(w) * usize::from(h)),
             Counter::Medkit => loadout.storage.count(ItemId::Medkit).to_string(),
             Counter::Level => format!(" LV {} ", build.level + 1),
+            Counter::Stamina => format!("DODGE {} / {}", dodge.charges, dodge.capacity),
             Counter::Region => format!("REGION {:02}", round.depth + 1),
         };
         if text.0 != value {

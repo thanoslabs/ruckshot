@@ -5,11 +5,25 @@ use crate::GameState;
 #[derive(Component)]
 pub struct Player;
 
-#[derive(Component, Default)]
+#[derive(Component)]
 pub struct Dodge {
     pub remaining: f32,
     cooldown: f32,
+    pub charges: u8,
+    pub capacity: u8,
     direction: Vec2,
+}
+
+impl Default for Dodge {
+    fn default() -> Self {
+        Self {
+            remaining: 0.0,
+            cooldown: 0.0,
+            direction: Vec2::ZERO,
+            charges: 1,
+            capacity: 1,
+        }
+    }
 }
 
 #[derive(Resource, Default)]
@@ -67,15 +81,30 @@ fn move_player(
 ) {
     let dt = time.delta_secs();
     for (mut transform, mut dodge) in &mut players {
-        dodge.cooldown = (dodge.cooldown - dt).max(0.0);
-        if command.dodge && dodge.cooldown == 0.0 {
+        let capacity = 1 + build.ranks[4];
+        if capacity > dodge.capacity {
+            dodge.charges += capacity - dodge.capacity;
+        }
+        dodge.capacity = capacity;
+        dodge.charges = dodge.charges.min(capacity);
+        if dodge.charges < capacity {
+            dodge.cooldown = (dodge.cooldown - dt).max(0.0);
+            if dodge.cooldown == 0.0 {
+                dodge.charges += 1;
+                dodge.cooldown = 0.65 / build.dodge_factor();
+            }
+        }
+        if command.dodge && dodge.charges > 0 && dodge.remaining == 0.0 {
+            if dodge.charges == capacity {
+                dodge.cooldown = 0.65 / build.dodge_factor();
+            }
+            dodge.charges -= 1;
             dodge.direction = if command.movement != Vec2::ZERO {
                 command.movement
             } else {
                 (transform.rotation * Vec3::X).truncate()
             };
             dodge.remaining = 0.18;
-            dodge.cooldown = 0.65 / build.dodge_factor();
         }
         let rolling = dodge.remaining > 0.0;
         let velocity = if rolling {
