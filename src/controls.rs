@@ -63,10 +63,10 @@ fn move_player(
     loadout: Res<crate::equipment::Loadout>,
     build: Res<crate::augments::RunBuild>,
     world: Res<crate::world_view::ActiveRegion>,
-    mut players: Query<(&mut Transform, &mut Dodge, &mut Sprite), With<Player>>,
+    mut players: Query<(&mut Transform, &mut Dodge), With<Player>>,
 ) {
     let dt = time.delta_secs();
-    for (mut transform, mut dodge, mut sprite) in &mut players {
+    for (mut transform, mut dodge) in &mut players {
         dodge.cooldown = (dodge.cooldown - dt).max(0.0);
         if command.dodge && dodge.cooldown == 0.0 {
             dodge.direction = if command.movement != Vec2::ZERO {
@@ -87,11 +87,6 @@ fn move_player(
             .slide(transform.translation.truncate(), velocity * dt, 12.0)
             .extend(transform.translation.z);
         dodge.remaining = (dodge.remaining - dt).max(0.0);
-        sprite.color = if rolling {
-            Color::srgb(0.9, 0.95, 1.0)
-        } else {
-            Color::srgb(0.6, 0.8, 0.6)
-        };
         if let Some(aim) = command.aim {
             let direction = aim - transform.translation.truncate();
             if direction.length_squared() > 0.0 {

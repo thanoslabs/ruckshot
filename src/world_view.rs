@@ -151,6 +151,7 @@ fn render(
     mut commands: Commands,
     region: Res<ActiveRegion>,
     old: Query<Entity, With<RegionVisual>>,
+    art: Option<Res<crate::art::PixelArt>>,
 ) {
     for entity in &old {
         commands.entity(entity).despawn();
@@ -186,9 +187,15 @@ fn render(
                 Tile::Wall => Color::srgb(0.49, 0.55, 0.58),
                 Tile::Door => Color::srgb(0.38, 0.34, 0.25),
             };
+            let size = Vec2::new((x - start) as f32 * TILE_SIZE, TILE_SIZE);
+            let sprite = if let Some(art) = &art {
+                art.terrain_sprite(tile, size)
+            } else {
+                Sprite::from_color(color, size)
+            };
             commands.spawn((
                 RegionVisual,
-                Sprite::from_color(color, Vec2::new((x - start) as f32 * TILE_SIZE, TILE_SIZE)),
+                sprite,
                 Transform::from_xyz(
                     ((start + x) as f32 / 2.0 - 64.0) * TILE_SIZE,
                     (y as f32 + 0.5 - 64.0) * TILE_SIZE,
