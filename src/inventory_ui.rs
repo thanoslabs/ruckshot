@@ -159,7 +159,10 @@ fn draw(
             ));
             root.spawn((
                 cell_node(LEFT, TOP - 32.0, 300.0, 28.0),
-                Text::new(format!("{} | R rotate / Shift-click pack", loadout.pack.definition().name)),
+                Text::new(format!(
+                    "{} | R rotate / Shift-click pack",
+                    loadout.pack.definition().name
+                )),
                 TextFont::from_font_size(16.0),
             ));
             if let Some(art) = &art {

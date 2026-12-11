@@ -24,8 +24,20 @@ struct DamageNumber(f32);
 
 impl Plugin for PlaytestPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup)
-            .add_systems(Update, (hud, feedback, animate_numbers, menu_buttons, menu_click, augment_cards, augment_click, extraction_meter, recovered_loot));
+        app.add_systems(Startup, setup).add_systems(
+            Update,
+            (
+                hud,
+                feedback,
+                animate_numbers,
+                menu_buttons,
+                menu_click,
+                augment_cards,
+                augment_click,
+                extraction_meter,
+                recovered_loot,
+            ),
+        );
     }
 }
 
@@ -226,7 +238,9 @@ fn menu_click(
                     next.set(GameState::Menu);
                 }
                 (GameState::Menu, KeyCode::KeyK) => crate::stash::deposit(&mut stash, &mut loadout),
-                (GameState::Menu, KeyCode::KeyL) => crate::stash::withdraw(&mut stash, &mut loadout),
+                (GameState::Menu, KeyCode::KeyL) => {
+                    crate::stash::withdraw(&mut stash, &mut loadout)
+                }
                 _ => {}
             }
         }
@@ -331,7 +345,9 @@ fn extraction_meter(
     mut bars: Query<(Entity, &mut Node), With<ExtractionMeter>>,
     icons: Option<Res<crate::hud::Icons>>,
 ) {
-    let active = extraction.active.filter(|_| *state.get() == GameState::Playing);
+    let active = extraction
+        .active
+        .filter(|_| *state.get() == GameState::Playing);
     let Some(index) = active else {
         for (entity, _) in &mut bars {
             commands.entity(entity).despawn();
@@ -416,7 +432,10 @@ fn recovered_loot(
                             ..default()
                         },
                     ));
-                    slot.spawn((Text::new(stack.count.to_string()), TextFont::from_font_size(12.0)));
+                    slot.spawn((
+                        Text::new(stack.count.to_string()),
+                        TextFont::from_font_size(12.0),
+                    ));
                 });
             }
         });

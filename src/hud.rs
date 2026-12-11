@@ -24,7 +24,7 @@ enum Meter {
     Experience,
 }
 
-#[derive(Component)]
+#[derive(Component, Clone, Copy)]
 enum Counter {
     Ammo,
     Weight,
@@ -395,7 +395,10 @@ fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
                         })
                         .with_children(|line| {
                             line.spawn(icon(icons.0[i].clone(), 22.0));
-                            line.spawn(([Counter::Health, Counter::Shield, Counter::Armor][i], label("", 12.0)));
+                            line.spawn((
+                                [Counter::Health, Counter::Shield, Counter::Armor][i],
+                                label("", 12.0),
+                            ));
                             line.spawn(Node {
                                 flex_grow: 1.0,
                                 ..default()
