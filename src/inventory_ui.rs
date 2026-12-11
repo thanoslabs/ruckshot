@@ -92,6 +92,10 @@ fn interact(
             .iter()
             .any(|(dx, dy)| p.x + dx == x && p.y + dy == y)
         {
+            if keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight) {
+                loadout.swap_pack(index);
+                break;
+            }
             view.selected = Some(index);
             view.dragging = true;
             view.rotated = p.rotated;
@@ -155,7 +159,7 @@ fn draw(
             ));
             root.spawn((
                 cell_node(LEFT, TOP - 32.0, 300.0, 28.0),
-                Text::new(format!("{} | R rotate", loadout.pack.definition().name)),
+                Text::new(format!("{} | R rotate / Shift-click pack", loadout.pack.definition().name)),
                 TextFont::from_font_size(16.0),
             ));
             if let Some(art) = &art {
