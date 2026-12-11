@@ -14,12 +14,18 @@ struct MenuAction(KeyCode);
 struct AugmentCard(usize);
 
 #[derive(Component)]
+struct ExtractionMeter;
+
+#[derive(Component)]
+struct RecoveredLoot;
+
+#[derive(Component)]
 struct DamageNumber(f32);
 
 impl Plugin for PlaytestPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, setup)
-            .add_systems(Update, (hud, feedback, animate_numbers, menu_buttons, menu_click, augment_cards, augment_click));
+            .add_systems(Update, (hud, feedback, animate_numbers, menu_buttons, menu_click, augment_cards, augment_click, extraction_meter, recovered_loot));
     }
 }
 
@@ -316,4 +322,102 @@ fn augment_click(
             break;
         }
     }
+}
+
+fn extraction_meter(
+    mut commands: Commands,
+    state: Res<State<GameState>>,
+    extraction: Res<crate::extraction::Extraction>,
+    mut bars: Query<(Entity, &mut Node), With<ExtractionMeter>>,
+    icons: Option<Res<crate::hud::Icons>>,
+) {
+    let active = extraction.active.filter(|_| *state.get() == GameState::Playing);
+    let Some(index) = active else {
+        for (entity, _) in &mut bars {
+            commands.entity(entity).despawn();
+        }
+        return;
+    };
+    if icons.is_none() {
+        return;
+    }
+    let duration = if index == 1 { 15.0 } else { 5.0 };
+    let width = (1.0 - extraction.remaining / duration).clamp(0.0, 1.0) * 40.0;
+    if bars.is_empty() {
+        commands.spawn((
+            ExtractionMeter,
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Percent(30.0),
+                top: Val::Percent(60.0),
+                width: Val::Percent(width),
+                height: Val::Px(8.0),
+                ..default()
+            },
+            GlobalZIndex(15),
+            BackgroundColor(Color::srgb(0.35, 0.75, 0.49)),
+        ));
+    }
+    for (_, mut node) in &mut bars {
+        node.width = Val::Percent(width);
+    }
+}
+
+fn recovered_loot(
+    mut commands: Commands,
+    state: Res<State<GameState>>,
+    stats: Res<crate::expedition::Expedition>,
+    icons: Option<Res<crate::hud::Icons>>,
+    old: Query<Entity, With<RecoveredLoot>>,
+) {
+    if !state.is_changed() {
+        return;
+    }
+    for entity in &old {
+        commands.entity(entity).despawn();
+    }
+    let Some(icons) = icons else { return };
+    if *state.get() != GameState::Victory {
+        return;
+    }
+    commands
+        .spawn((
+            RecoveredLoot,
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Percent(15.0),
+                right: Val::Percent(15.0),
+                top: Val::Percent(12.0),
+                flex_wrap: FlexWrap::Wrap,
+                justify_content: JustifyContent::Center,
+                column_gap: Val::Px(4.0),
+                row_gap: Val::Px(4.0),
+                ..default()
+            },
+            GlobalZIndex(15),
+        ))
+        .with_children(|root| {
+            for stack in &stats.recovered_items {
+                root.spawn((
+                    Node {
+                        width: Val::Px(48.0),
+                        flex_direction: FlexDirection::Column,
+                        align_items: AlignItems::Center,
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgb(0.12, 0.19, 0.18)),
+                ))
+                .with_children(|slot| {
+                    slot.spawn((
+                        ImageNode::new(icons.item(stack.item)),
+                        Node {
+                            width: Val::Px(40.0),
+                            height: Val::Px(40.0),
+                            ..default()
+                        },
+                    ));
+                    slot.spawn((Text::new(stack.count.to_string()), TextFont::from_font_size(12.0)));
+                });
+            }
+        });
 }
