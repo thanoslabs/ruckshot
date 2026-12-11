@@ -407,7 +407,7 @@ fn update(
     (state, arsenal, loadout, build, round, icons): HudResources,
     player: Query<(&Health, &Defense), With<Player>>,
     mut roots: Query<&mut Visibility, With<HudRoot>>,
-    mut meters: Query<(&Meter, &mut Node)>,
+    mut meters: Query<(&Meter, &mut Node, &mut BackgroundColor)>,
     mut counters: Query<(&Counter, &mut Text)>,
     mut weapons: Query<&mut ImageNode, With<WeaponIcon>>,
 ) {
@@ -429,7 +429,7 @@ fn update(
         .iter()
         .map(|p| p.stack.item.cells(p.rotated).len())
         .sum();
-    for (meter, mut node) in &mut meters {
+    for (meter, mut node, mut color) in &mut meters {
         let fraction = match meter {
             Meter::Health => health.0 / 100.0,
             Meter::Shield => defense.shield / defense.shield_max.max(1.0),
@@ -437,7 +437,17 @@ fn update(
             Meter::Weight => kg / 40.0,
             Meter::Experience => build.xp as f32 / build.threshold().max(1) as f32,
         };
-        node.width = Val::Percent(fraction.clamp(0.0, 1.0) * 100.0);
+        let target = fraction.clamp(0.0, 1.0) * 100.0;
+        node.width = Val::Percent(target);
+        if matches!(meter, Meter::Weight) {
+            color.0 = if kg <= 12.0 {
+                Color::srgb(0.60, 0.72, 0.43)
+            } else if loadout.movement_factor() < 0.75 {
+                Color::srgb(0.81, 0.33, 0.30)
+            } else {
+                Color::srgb(0.74, 0.64, 0.42)
+            };
+        }
     }
     for (counter, mut text) in &mut counters {
         let value = match counter {

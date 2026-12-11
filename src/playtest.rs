@@ -71,8 +71,14 @@ fn hud((state, seed, expedition, extraction, stash, build): HudState, mut messag
         },
         stash.items.len()
     );
+    let recovered = expedition
+        .recovered_items
+        .iter()
+        .map(|stack| format!("{} ×{}", stack.item.definition().name, stack.count))
+        .collect::<Vec<_>>()
+        .join("\n");
     let result = format!(
-        "{}\nTime {:.0}s | {} kills | {} bosses | {} regions\n{} units banked\nENTER to return to stash",
+        "{}\nTime {:.0}s | {} kills | {} bosses | {} regions\n{} units banked\n{}\n\n[ENTER] Return to stash",
         if *state.get() == GameState::Victory {
             "EXTRACTED"
         } else {
@@ -82,11 +88,12 @@ fn hud((state, seed, expedition, extraction, stash, build): HudState, mut messag
         expedition.kills,
         expedition.bosses,
         expedition.regions,
-        expedition.recovered
+        expedition.recovered,
+        recovered
     );
     let countdown = extraction.active.map_or_else(String::new, |index| {
         format!(
-            "{} extraction: {:.1}s",
+            "{} EXTRACTION\n{:.1}s remaining",
             ["Standard", "Contested", "Conditional"][index],
             extraction.remaining
         )
@@ -95,9 +102,14 @@ fn hud((state, seed, expedition, extraction, stash, build): HudState, mut messag
         .choices
         .iter()
         .enumerate()
-        .map(|(slot, &index)| format!("{}: {}", slot + 4, crate::augments::NAMES[index]))
+        .map(|(slot, &index)| format!("[{}]  {}  ·  Rank {}/3", slot + 4, crate::augments::NAMES[index], build.ranks[index]))
         .collect::<Vec<_>>()
         .join("\n");
+    let offers = if offers.is_empty() {
+        offers
+    } else {
+        format!("CHOOSE AN AUGMENT\\n\\n{offers}")
+    };
     let value = match state.get() {
         GameState::Loading => "Loading",
         GameState::Menu => menu.as_str(),
