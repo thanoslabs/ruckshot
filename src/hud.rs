@@ -32,6 +32,9 @@ enum Counter {
     Level,
     Region,
     Stamina,
+    Health,
+    Shield,
+    Armor,
 }
 
 #[derive(Component)]
@@ -392,6 +395,7 @@ fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
                         })
                         .with_children(|line| {
                             line.spawn(icon(icons.0[i].clone(), 22.0));
+                            line.spawn(([Counter::Health, Counter::Shield, Counter::Armor][i], label("", 12.0)));
                             line.spawn(Node {
                                 flex_grow: 1.0,
                                 ..default()
@@ -547,7 +551,14 @@ fn update(
             Counter::Weight => format!("{kg:.1} kg  {used}/{}", usize::from(w) * usize::from(h)),
             Counter::Medkit => loadout.storage.count(ItemId::Medkit).to_string(),
             Counter::Level => format!(" LV {} ", build.level + 1),
-            Counter::Stamina => format!("DODGE {} / {}", dodge.charges, dodge.capacity),
+            Counter::Stamina => format!(
+                "DODGE {}{}",
+                "■".repeat(usize::from(dodge.charges)),
+                "□".repeat(usize::from(dodge.capacity.saturating_sub(dodge.charges)))
+            ),
+            Counter::Health => format!("{:.0}", health.0),
+            Counter::Shield => format!("{:.0}", defense.shield),
+            Counter::Armor => format!("{:.0}", defense.integrity),
             Counter::Region => format!("REGION {:02}", round.depth + 1),
         };
         if text.0 != value {
