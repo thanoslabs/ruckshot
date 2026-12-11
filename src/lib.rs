@@ -10,6 +10,7 @@ mod expedition;
 mod extraction;
 pub mod inventory;
 mod inventory_ui;
+mod hud;
 pub mod items;
 mod minimap;
 pub mod patterns;
@@ -55,6 +56,7 @@ impl Plugin for FoundationPlugin {
                 playtest::PlaytestPlugin,
                 world_view::WorldPlugin,
                 minimap::MinimapPlugin,
+                hud::HudPlugin,
             ))
             .add_systems(Startup, (setup, stash::restore))
             .add_systems(
