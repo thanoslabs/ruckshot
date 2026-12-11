@@ -210,7 +210,11 @@ pub fn animate_player(
         sprite.image = art.player[index].clone();
         sprite.flip_x = facing.x < 0.0;
         sprite.color = if dodge.remaining > 0.0 {
-            Color::srgb(0.7, 0.9, 1.0)
+            if (time.elapsed_secs() * 30.0) as u32 % 2 == 0 {
+                Color::srgb(2.5, 2.5, 2.5)
+            } else {
+                Color::WHITE
+            }
         } else {
             Color::WHITE
         };
