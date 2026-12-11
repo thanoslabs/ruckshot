@@ -153,12 +153,29 @@ impl PixelArt {
     }
 }
 
+type BodyPlayer<'w, 's> =
+    Query<'w, 's, (&'static Transform, &'static Dodge), (With<Player>, Without<PlayerBody>)>;
+type PackPlayer<'w, 's> =
+    Query<'w, 's, &'static Transform, (With<Player>, Without<PlayerPack>, Without<PlayerShadow>)>;
+type PackSprites<'w, 's> = Query<
+    'w,
+    's,
+    (&'static mut Transform, &'static mut Sprite),
+    (With<PlayerPack>, Without<PlayerShadow>, Without<Player>),
+>;
+type ArmorPlayer<'w, 's> = Query<
+    'w,
+    's,
+    (&'static Transform, &'static crate::combat::Defense),
+    (With<Player>, Without<PlayerArmor>),
+>;
+
 pub fn animate_player(
     art: Option<Res<PixelArt>>,
     time: Res<Time>,
     state: Res<State<GameState>>,
     input: Res<PlayerCommand>,
-    player: Query<(&Transform, &Dodge), (With<Player>, Without<PlayerBody>)>,
+    player: BodyPlayer,
     mut bodies: Query<(&mut Transform, &mut Sprite), With<PlayerBody>>,
 ) {
     let Some(art) = art else { return };
@@ -196,9 +213,9 @@ pub fn animate_player(
 
 pub fn equipment_visuals(
     loadout: Res<crate::equipment::Loadout>,
-    player: Query<&Transform, (With<Player>, Without<PlayerPack>, Without<PlayerShadow>)>,
-    mut packs: Query<(&mut Transform, &mut Sprite), (With<PlayerPack>, Without<PlayerShadow>)>,
-    mut shadows: Query<&mut Transform, (With<PlayerShadow>, Without<PlayerPack>)>,
+    player: PackPlayer,
+    mut packs: PackSprites,
+    mut shadows: Query<&mut Transform, (With<PlayerShadow>, Without<PlayerPack>, Without<Player>)>,
 ) {
     let Some(pose) = player.iter().next() else {
         return;
@@ -230,16 +247,6 @@ pub fn sort_player(mut player: Query<&mut Transform, With<Player>>) {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn southern_objects_draw_in_front() {
-        assert!(depth(-32.0) > depth(32.0));
-    }
-}
-
 pub fn weapon_visuals(
     arsenal: Res<crate::weapons::Arsenal>,
     mut weapons: Query<(&mut Sprite, &mut Transform), With<PlayerWeapon>>,
@@ -257,7 +264,7 @@ pub fn weapon_visuals(
 }
 
 pub fn armor_visuals(
-    player: Query<(&Transform, &crate::combat::Defense), (With<Player>, Without<PlayerArmor>)>,
+    player: ArmorPlayer,
     mut armor: Query<(&mut Transform, &mut Sprite), With<PlayerArmor>>,
 ) {
     let Some((pose, defense)) = player.iter().next() else {
@@ -271,5 +278,15 @@ pub fn armor_visuals(
         } else {
             Color::NONE
         };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn southern_objects_draw_in_front() {
+        assert!(depth(-32.0) > depth(32.0));
     }
 }
