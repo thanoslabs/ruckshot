@@ -18,39 +18,38 @@ pub struct PlayerBody;
 pub struct PixelArt {
     pub player: [Handle<Image>; 3],
     terrain: [Handle<Image>; 5],
+    wall_face: Handle<Image>,
 }
 
 const BODY: [&str; 16] = [
     "................",
-    ".....oooooo.....",
-    "....ohhhhho.....",
-    "....ohHHHho.....",
-    "...oohhhhhoo....",
-    "...ovvvvvvvo....",
-    "...ovVVVVvvo....",
-    "....ossssso.....",
-    "..ooaaaaaaaoo...",
-    "..ogaaAaaaggo...",
-    "..ogaaAaaaggo...",
-    "...oabbbbaoo....",
-    "....obbbbo......",
-    "....oo..oo......",
-    "....oo..oo......",
+    "....ooooooo.....",
+    "...ohhhhhhhho...",
+    "..ohHHhhhhhho...",
+    "..ohhhhhhhhho...",
+    "..ohsssssssho...",
+    "..osesssseso....",
+    "..osssssssso....",
+    "...osSSSSso.....",
+    "...oowwwwoo.....",
+    "..oswwwwwwwso...",
+    "..oowwwwwwoo....",
+    "...obbbbbbo.....",
+    "...obbobbo......",
+    "...ooo.ooo......",
     "................",
 ];
 
 fn pixel(c: u8) -> [u8; 4] {
     match c {
         b'o' => [25, 30, 32, 255],
-        b'h' => [99, 113, 93, 255],
-        b'H' => [151, 160, 119, 255],
-        b'v' => [42, 55, 60, 255],
-        b'V' => [118, 194, 190, 255],
-        b's' => [174, 139, 102, 255],
-        b'a' => [90, 101, 75, 255],
-        b'A' => [151, 150, 105, 255],
-        b'g' => [124, 94, 61, 255],
-        b'b' => [57, 64, 62, 255],
+        b'h' => [83, 54, 40, 255],
+        b'H' => [125, 83, 54, 255],
+        b's' => [228, 164, 110, 255],
+        b'S' => [187, 119, 78, 255],
+        b'e' => [35, 29, 28, 255],
+        b'w' => [218, 211, 190, 255],
+        b'b' => [65, 82, 101, 255],
         _ => [0, 0, 0, 0],
     }
 }
@@ -83,8 +82,8 @@ impl PixelArt {
             for (y, row) in BODY.iter().enumerate() {
                 for (x, c) in row.bytes().enumerate() {
                     let c = if y >= 13 && frame != 0 {
-                        let left = (4..6).contains(&x);
-                        let right = (8..10).contains(&x);
+                        let left = (3..6).contains(&x);
+                        let right = (7..10).contains(&x);
                         if (left && frame == 1) || (right && frame == 2) {
                             if y == 13 { b'.' } else { b'o' }
                         } else if (left || right) && y == 15 {
@@ -110,10 +109,9 @@ impl PixelArt {
                         1 => [76, 78, 73],
                         2 if x == 0 || y == 0 => [48, 53, 57],
                         2 => [75, 83, 87],
-                        3 if y < 3 => [137, 144, 139],
-                        3 if y > 11 => [48, 54, 56],
-                        3 if y == 7 || x == (if y < 7 { 8 } else { 4 }) => [64, 72, 74],
-                        3 => [101, 111, 112],
+                        3 if y == 0 || x == 0 => [91, 97, 91],
+                        3 if y == 1 => [168, 173, 158],
+                        3 => [130, 138, 126],
                         4 if x % 4 == 0 => [65, 56, 39],
                         _ => [128, 105, 63],
                     };
@@ -123,7 +121,38 @@ impl PixelArt {
             }
             images.add(image(data, true))
         });
-        Self { player, terrain }
+        let mut face = Vec::new();
+        for y in 0..16 {
+            for x in 0..16 {
+                let color = if y == 0 {
+                    [164, 169, 154, 255]
+                } else if y == 15 || y % 5 == 0 || (x + (y / 5) * 4) % 8 == 0 {
+                    [53, 61, 60, 255]
+                } else {
+                    [91, 102, 99, 255]
+                };
+                face.extend(color);
+            }
+        }
+        let wall_face = images.add(image(face, true));
+        Self {
+            player,
+            terrain,
+            wall_face,
+        }
+    }
+
+    pub fn wall_face(&self, size: Vec2) -> Sprite {
+        Sprite {
+            image: self.wall_face.clone(),
+            custom_size: Some(size),
+            image_mode: SpriteImageMode::Tiled {
+                tile_x: true,
+                tile_y: false,
+                stretch_value: 2.0,
+            },
+            ..default()
+        }
     }
 
     pub fn terrain_sprite(&self, tile: Tile, size: Vec2) -> Sprite {
