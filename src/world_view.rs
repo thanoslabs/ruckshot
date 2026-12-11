@@ -194,6 +194,38 @@ fn render(
             }
         }
     }
+    // Edge highlights join adjacent caps without changing collision.
+    if art.is_some() {
+        for y in 0..SIDE {
+            for x in 0..SIDE {
+                if region.0.tiles[y * SIDE + x] != Tile::Wall {
+                    continue;
+                }
+                let center = (Vec2::new(x as f32, y as f32) - Vec2::splat(63.5)) * TILE_SIZE;
+                let z = crate::art::depth(center.y - TILE_SIZE * 0.5) + 0.02;
+                for (exposed, offset, size) in [
+                    (
+                        x == 0 || region.0.tiles[y * SIDE + x - 1] != Tile::Wall,
+                        Vec2::new(-15.0, 8.0),
+                        Vec2::new(2.0, 16.0),
+                    ),
+                    (
+                        x + 1 == SIDE || region.0.tiles[y * SIDE + x + 1] != Tile::Wall,
+                        Vec2::new(15.0, 8.0),
+                        Vec2::new(2.0, 16.0),
+                    ),
+                ] {
+                    if exposed {
+                        commands.spawn((
+                            RegionVisual,
+                            Sprite::from_color(Color::srgb(0.43, 0.47, 0.42), size),
+                            Transform::from_translation((center + offset).extend(z)),
+                        ));
+                    }
+                }
+            }
+        }
+    }
     // Merge horizontal runs to avoid one sprite per tile.
     for y in 0..SIDE {
         let mut x = 0;

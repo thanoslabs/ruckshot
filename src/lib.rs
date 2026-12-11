@@ -57,7 +57,16 @@ impl Plugin for FoundationPlugin {
                 minimap::MinimapPlugin,
             ))
             .add_systems(Startup, (setup, stash::restore))
-            .add_systems(Update, (art::animate_player, art::equipment_visuals, art::sort_player))
+            .add_systems(
+                Update,
+                (
+                    art::animate_player,
+                    art::equipment_visuals,
+                    art::weapon_visuals,
+                    art::armor_visuals,
+                    art::sort_player,
+                ),
+            )
             .add_systems(OnEnter(GameState::Victory), stash::bank)
             .add_systems(OnEnter(GameState::Defeat), stash::lose)
             .add_systems(Update, stash::prepare.run_if(in_state(GameState::Menu)))
@@ -93,6 +102,11 @@ fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
                     art::PlayerPack,
                     Sprite::from_color(Color::srgb(0.34, 0.29, 0.20), Vec2::new(12.0, 12.0)),
                     Transform::from_xyz(-6.0, 0.0, 0.05),
+                ));
+                parent.spawn((
+                    art::PlayerArmor,
+                    Sprite::from_color(Color::NONE, Vec2::new(13.0, 7.0)),
+                    Transform::from_xyz(0.0, -2.0, 0.2),
                 ));
                 parent.spawn((
                     art::PlayerBody,

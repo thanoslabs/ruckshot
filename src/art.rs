@@ -23,6 +23,9 @@ pub struct PlayerPack;
 #[derive(Component)]
 pub struct PlayerWeapon;
 
+#[derive(Component)]
+pub struct PlayerArmor;
+
 #[derive(Resource)]
 pub struct PixelArt {
     pub player: [Handle<Image>; 5],
@@ -234,5 +237,39 @@ mod tests {
     #[test]
     fn southern_objects_draw_in_front() {
         assert!(depth(-32.0) > depth(32.0));
+    }
+}
+
+pub fn weapon_visuals(
+    arsenal: Res<crate::weapons::Arsenal>,
+    mut weapons: Query<(&mut Sprite, &mut Transform), With<PlayerWeapon>>,
+) {
+    let (length, width) = match arsenal.selected {
+        1 => (23.0, 7.0),
+        2 => (29.0, 6.0),
+        _ => (15.0, 6.0),
+    };
+    for (mut sprite, mut pose) in &mut weapons {
+        sprite.custom_size = Some(Vec2::new(length, width));
+        sprite.color = Color::srgb(0.32, 0.37, 0.40);
+        pose.translation.x = 9.0 + length * 0.5;
+    }
+}
+
+pub fn armor_visuals(
+    player: Query<(&Transform, &crate::combat::Defense), (With<Player>, Without<PlayerArmor>)>,
+    mut armor: Query<(&mut Transform, &mut Sprite), With<PlayerArmor>>,
+) {
+    let Some((pose, defense)) = player.iter().next() else {
+        return;
+    };
+    for (mut transform, mut sprite) in &mut armor {
+        transform.rotation = pose.rotation.inverse();
+        transform.translation = pose.rotation.inverse() * Vec3::new(0.0, -2.0, 0.2);
+        sprite.color = if defense.integrity > 0.0 {
+            Color::srgba(0.26, 0.32, 0.24, 0.85)
+        } else {
+            Color::NONE
+        };
     }
 }
