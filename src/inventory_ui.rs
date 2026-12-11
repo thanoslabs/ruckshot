@@ -145,7 +145,12 @@ fn draw(
         ))
         .with_children(|root| {
             root.spawn((
-                cell_node(-200.0, TOP - 44.0, 228.0 + f32::from(w) * CELL, f32::from(h) * CELL + 90.0),
+                cell_node(
+                    -200.0,
+                    TOP - 44.0,
+                    228.0 + f32::from(w) * CELL,
+                    f32::from(h) * CELL + 90.0,
+                ),
                 BackgroundColor(Color::srgb(0.08, 0.11, 0.15)),
             ));
             root.spawn((
@@ -175,23 +180,46 @@ fn draw(
             for y in 0..h {
                 for x in 0..w {
                     root.spawn((
-                        cell_node(LEFT + f32::from(x) * CELL, TOP + f32::from(y) * CELL, CELL - 2.0, CELL - 2.0),
+                        cell_node(
+                            LEFT + f32::from(x) * CELL,
+                            TOP + f32::from(y) * CELL,
+                            CELL - 2.0,
+                            CELL - 2.0,
+                        ),
                         BackgroundColor(Color::srgb(0.15, 0.19, 0.24)),
                     ));
                 }
             }
             for (index, p) in loadout.storage.entries().iter().enumerate() {
                 let d = p.stack.item.definition();
-                let (width, height) = if p.rotated { (d.height, d.width) } else { (d.width, d.height) };
+                let (width, height) = if p.rotated {
+                    (d.height, d.width)
+                } else {
+                    (d.width, d.height)
+                };
                 let x = LEFT + f32::from(p.x) * CELL;
                 let y = TOP + f32::from(p.y) * CELL;
-                let color = if view.selected == Some(index) { Color::srgb(0.8, 0.65, 0.25) } else { Color::srgb(0.28, 0.5, 0.4) };
+                let color = if view.selected == Some(index) {
+                    Color::srgb(0.8, 0.65, 0.25)
+                } else {
+                    Color::srgb(0.28, 0.5, 0.4)
+                };
                 root.spawn((
-                    cell_node(x, y, f32::from(width) * CELL - 3.0, f32::from(height) * CELL - 3.0),
+                    cell_node(
+                        x,
+                        y,
+                        f32::from(width) * CELL - 3.0,
+                        f32::from(height) * CELL - 3.0,
+                    ),
                     BackgroundColor(color),
                 ));
                 root.spawn((
-                    cell_node(x + (f32::from(width) - 1.0) * CELL / 2.0, y + (f32::from(height) - 1.0) * CELL / 2.0, CELL, CELL),
+                    cell_node(
+                        x + (f32::from(width) - 1.0) * CELL / 2.0,
+                        y + (f32::from(height) - 1.0) * CELL / 2.0,
+                        CELL,
+                        CELL,
+                    ),
                     ImageNode::new(icons.item(p.stack.item)),
                 ));
                 root.spawn((
@@ -200,7 +228,11 @@ fn draw(
                     TextFont::from_font_size(12.0),
                 ));
                 if let Some((hx, hy)) = view.hover
-                    && p.stack.item.cells(p.rotated).iter().any(|(dx, dy)| p.x + dx == hx && p.y + dy == hy)
+                    && p.stack
+                        .item
+                        .cells(p.rotated)
+                        .iter()
+                        .any(|(dx, dy)| p.x + dx == hx && p.y + dy == hy)
                 {
                     root.spawn((
                         cell_node(LEFT, TOP + f32::from(h) * CELL + 5.0, 300.0, 40.0),
@@ -223,7 +255,12 @@ fn draw(
                 };
                 for (dx, dy) in candidate.stack.item.cells(candidate.rotated) {
                     root.spawn((
-                        cell_node(LEFT + (f32::from(x) + f32::from(dx)) * CELL, TOP + (f32::from(y) + f32::from(dy)) * CELL, CELL - 3.0, CELL - 3.0),
+                        cell_node(
+                            LEFT + (f32::from(x) + f32::from(dx)) * CELL,
+                            TOP + (f32::from(y) + f32::from(dy)) * CELL,
+                            CELL - 3.0,
+                            CELL - 3.0,
+                        ),
                         BackgroundColor(color),
                     ));
                 }
