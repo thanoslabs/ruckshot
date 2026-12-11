@@ -163,6 +163,12 @@ type PackSprites<'w, 's> = Query<
     (&'static mut Transform, &'static mut Sprite),
     (With<PlayerPack>, Without<PlayerShadow>, Without<Player>),
 >;
+type ShadowSprites<'w, 's> = Query<
+    'w,
+    's,
+    &'static mut Transform,
+    (With<PlayerShadow>, Without<PlayerPack>, Without<Player>),
+>;
 type ArmorPlayer<'w, 's> = Query<
     'w,
     's,
@@ -215,7 +221,7 @@ pub fn equipment_visuals(
     loadout: Res<crate::equipment::Loadout>,
     player: PackPlayer,
     mut packs: PackSprites,
-    mut shadows: Query<&mut Transform, (With<PlayerShadow>, Without<PlayerPack>, Without<Player>)>,
+    mut shadows: ShadowSprites,
 ) {
     let Some(pose) = player.iter().next() else {
         return;
