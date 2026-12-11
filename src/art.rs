@@ -210,7 +210,11 @@ pub fn animate_player(
         sprite.image = art.player[index].clone();
         sprite.flip_x = facing.x < 0.0;
         sprite.color = if dodge.remaining > 0.0 {
-            Color::srgb(0.7, 0.9, 1.0)
+            if ((time.elapsed_secs() * 30.0) as u32).is_multiple_of(2) {
+                Color::srgb(2.5, 2.5, 2.5)
+            } else {
+                Color::WHITE
+            }
         } else {
             Color::WHITE
         };
@@ -255,16 +259,30 @@ pub fn sort_player(mut player: Query<&mut Transform, With<Player>>) {
 
 pub fn weapon_visuals(
     arsenal: Res<crate::weapons::Arsenal>,
+    icons: Option<Res<crate::hud::Icons>>,
+    player: Query<&Transform, (With<Player>, Without<PlayerWeapon>)>,
     mut weapons: Query<(&mut Sprite, &mut Transform), With<PlayerWeapon>>,
 ) {
-    let (length, width) = match arsenal.selected {
-        1 => (23.0, 7.0),
-        2 => (29.0, 6.0),
-        _ => (15.0, 6.0),
+    let Some(icons) = icons else { return };
+    let Some(player) = player.iter().next() else {
+        return;
+    };
+    let length = match arsenal.selected {
+        1 => 28.0,
+        2 => 34.0,
+        _ => 20.0,
     };
     for (mut sprite, mut pose) in &mut weapons {
-        sprite.custom_size = Some(Vec2::new(length, width));
-        sprite.color = Color::srgb(0.32, 0.37, 0.40);
+        sprite.image = icons.item(
+            [
+                crate::items::ItemId::Pistol,
+                crate::items::ItemId::Smg,
+                crate::items::ItemId::Shotgun,
+            ][arsenal.selected],
+        );
+        sprite.custom_size = Some(Vec2::new(length, length));
+        sprite.color = Color::WHITE;
+        sprite.flip_y = (player.rotation * Vec3::X).x < 0.0;
         pose.translation.x = 9.0 + length * 0.5;
     }
 }

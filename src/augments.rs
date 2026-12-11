@@ -100,7 +100,7 @@ pub const NAMES: [&str; 6] = [
     "Rapid fire +12% rate",
     "Quick hands +20% reload rate",
     "Fleet foot +10% speed",
-    "Evasion +15% dodge recovery",
+    "Evasion +1 charge, +15% recovery",
     "Medic +20% healing",
 ];
 
