@@ -13,24 +13,44 @@ struct DamageNumber(f32);
 impl Plugin for PlaytestPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, setup)
-            .add_systems(Update, (hud, feedback, animate_numbers))
-            .add_systems(
-                PostUpdate,
-                anchor_text.before(bevy::transform::TransformSystem::TransformPropagate),
-            );
+            .add_systems(Update, (hud, feedback, animate_numbers));
     }
 }
 
-fn setup(mut commands: Commands) {
-    commands.spawn((
-        Message,
-        Text2d::new(""),
-        TextFont::from_font_size(24.0),
-        Transform::from_xyz(0.0, 0.0, 40.0),
-    ));
+fn setup(mut commands: Commands, images: Option<Res<Assets<Image>>>) {
+    if images.is_none() {
+        return;
+    }
+    commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                ..default()
+            },
+            bevy::ui::FocusPolicy::Pass,
+            GlobalZIndex(10),
+        ))
+        .with_children(|parent| {
+            parent.spawn((
+                Message,
+                Text::new(""),
+                TextFont::from_font_size(20.0),
+                TextLayout::new_with_justify(JustifyText::Center),
+                Node {
+                    padding: UiRect::all(Val::Px(24.0)),
+                    ..default()
+                },
+                BackgroundColor(Color::srgba(0.07, 0.10, 0.11, 0.94)),
+                Visibility::Hidden,
+            ));
+        });
 }
 
-type MessageText<'w, 's> = Query<'w, 's, &'static mut Text2d, With<Message>>;
+type MessageText<'w, 's> = Query<'w, 's, (&'static mut Text, &'static mut Visibility), With<Message>>;
 
 type HudState<'w> = (
     Res<'w, State<GameState>>,
@@ -43,7 +63,7 @@ type HudState<'w> = (
 
 fn hud((state, seed, expedition, extraction, stash, build): HudState, mut message: MessageText) {
     let menu = format!(
-        "RUCKSHOT\nSeed: {} | Stash: {} stacks\nK deposit / L withdraw | ENTER deploy\nE loot / H heal / M map / F gate",
+        "RUCKSHOT\nLOADOUT PREPARATION\nSeed: {} | Stash: {} stacks\n\n[K] Deposit     [L] Withdraw\n\n[ENTER] Deploy\n\nE loot / H heal / M map / F gate",
         if seed.digits.is_empty() {
             "random"
         } else {
@@ -51,8 +71,14 @@ fn hud((state, seed, expedition, extraction, stash, build): HudState, mut messag
         },
         stash.items.len()
     );
+    let recovered = expedition
+        .recovered_items
+        .iter()
+        .map(|stack| format!("{} ×{}", stack.item.definition().name, stack.count))
+        .collect::<Vec<_>>()
+        .join("\n");
     let result = format!(
-        "{}\nTime {:.0}s | {} kills | {} bosses | {} regions\n{} units banked\nENTER to return to stash",
+        "{}\nTime {:.0}s | {} kills | {} bosses | {} regions\n{} units banked\n{}\n\n[ENTER] Return to stash",
         if *state.get() == GameState::Victory {
             "EXTRACTED"
         } else {
@@ -62,11 +88,12 @@ fn hud((state, seed, expedition, extraction, stash, build): HudState, mut messag
         expedition.kills,
         expedition.bosses,
         expedition.regions,
-        expedition.recovered
+        expedition.recovered,
+        recovered
     );
     let countdown = extraction.active.map_or_else(String::new, |index| {
         format!(
-            "{} extraction: {:.1}s",
+            "{} EXTRACTION\n{:.1}s remaining",
             ["Standard", "Contested", "Conditional"][index],
             extraction.remaining
         )
@@ -75,9 +102,14 @@ fn hud((state, seed, expedition, extraction, stash, build): HudState, mut messag
         .choices
         .iter()
         .enumerate()
-        .map(|(slot, &index)| format!("{}: {}", slot + 4, crate::augments::NAMES[index]))
+        .map(|(slot, &index)| format!("[{}]  {}  ·  Rank {}/3", slot + 4, crate::augments::NAMES[index], build.ranks[index]))
         .collect::<Vec<_>>()
         .join("\n");
+    let offers = if offers.is_empty() {
+        offers
+    } else {
+        format!("CHOOSE AN AUGMENT\\n\\n{offers}")
+    };
     let value = match state.get() {
         GameState::Loading => "Loading",
         GameState::Menu => menu.as_str(),
@@ -86,7 +118,12 @@ fn hud((state, seed, expedition, extraction, stash, build): HudState, mut messag
         GameState::Paused => "PAUSED\nESC to resume",
         GameState::Victory | GameState::Defeat => result.as_str(),
     };
-    for mut text in &mut message {
+    for (mut text, mut visibility) in &mut message {
+        *visibility = if value.is_empty() {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        };
         if text.0 != value {
             text.0 = value.to_owned();
         }
@@ -123,18 +160,5 @@ fn animate_numbers(
         if number.0 <= 0.0 {
             commands.entity(entity).despawn();
         }
-    }
-}
-
-type AnchorCamera<'w, 's> = Query<'w, 's, &'static Transform, (With<Camera2d>, Without<Message>)>;
-type AnchoredText<'w, 's> = Query<'w, 's, &'static mut Transform, With<Message>>;
-
-fn anchor_text(camera: AnchorCamera, mut text: AnchoredText) {
-    let Some(camera) = camera.iter().next() else {
-        return;
-    };
-    for mut pose in &mut text {
-        pose.translation.x = camera.translation.x;
-        pose.translation.y = camera.translation.y;
     }
 }
