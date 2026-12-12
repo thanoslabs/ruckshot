@@ -57,6 +57,20 @@ impl Grid {
         let Some(mut p) = self.entries.get(index).cloned() else {
             return false;
         };
+        if let Some(target) = self.entries.iter().enumerate().position(|(i, other)| {
+            i != index && other.x == x && other.y == y && other.stack.item == p.stack.item
+        }) {
+            let room = p.stack.item.definition().stack - self.entries[target].stack.count;
+            let moved = room.min(p.stack.count);
+            if moved > 0 {
+                self.entries[target].stack.count += moved;
+                self.entries[index].stack.count -= moved;
+                if self.entries[index].stack.count == 0 {
+                    self.entries.remove(index);
+                }
+                return true;
+            }
+        }
         p.x = x;
         p.y = y;
         p.rotated = rotated;
