@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use crate::{GameState, equipment::Loadout};
+use crate::{GameState, equipment::{EquipmentSlot, Loadout}};
 
 #[derive(Resource, Default)]
 pub struct InventoryView {
@@ -9,6 +9,7 @@ pub struct InventoryView {
     rotated: bool,
     dragging: bool,
     hover: Option<(u8, u8)>,
+    cursor: Option<Vec2>,
 }
 
 #[derive(Component)]
@@ -57,6 +58,16 @@ fn interact(
         return;
     };
     let point = cursor - Vec2::new(window.width(), window.height()) / 2.0;
+    view.cursor = Some(point);
+    if view.dragging && mouse.just_released(MouseButton::Left) {
+        if let (Some(index), Some(slot)) = (view.selected, equipment_slot_at(point)) {
+            if loadout.equip_from_storage(index, slot) {
+                view.selected = None;
+                view.dragging = false;
+                return;
+            }
+        }
+    }
     let x = ((point.x - LEFT) / CELL).floor();
     let y = ((point.y - TOP) / CELL).floor();
     let (w, h) = loadout.storage.dimensions();
@@ -220,15 +231,17 @@ fn draw(
                     ),
                     BackgroundColor(color),
                 ));
-                root.spawn((
-                    cell_node(
-                        x + (f32::from(width) - 1.0) * CELL / 2.0,
-                        y + (f32::from(height) - 1.0) * CELL / 2.0,
-                        CELL,
-                        CELL,
-                    ),
-                    ImageNode::new(icons.item(p.stack.item)),
-                ));
+                if view.selected != Some(index) || !view.dragging {
+                    root.spawn((
+                        cell_node(
+                            x + (f32::from(width) - 1.0) * CELL / 2.0,
+                            y + (f32::from(height) - 1.0) * CELL / 2.0,
+                            CELL,
+                            CELL,
+                        ),
+                        ImageNode::new(icons.item(p.stack.item)),
+                    ));
+                }
                 root.spawn((
                     cell_node(x + 3.0, y + 2.0, 40.0, 20.0),
                     Text::new(p.stack.count.to_string()),
@@ -243,7 +256,7 @@ fn draw(
                 {
                     root.spawn((
                         cell_node(LEFT, TOP + f32::from(h) * CELL + 5.0, 300.0, 40.0),
-                        Text::new(format!("{} | {} g", d.name, d.grams)),
+                        Text::new(format!("{}  •  {} g  •  {} × {}  •  stack {}/{}", d.name, d.grams, d.width, d.height, p.stack.count, d.stack)),
                         TextFont::from_font_size(14.0),
                     ));
                 }
@@ -272,5 +285,30 @@ fn draw(
                     ));
                 }
             }
+            if view.dragging
+                && let (Some(index), Some(cursor)) = (view.selected, view.cursor)
+                && let Some(entry) = loadout.storage.entries().get(index)
+            {
+                root.spawn((
+                    cell_node(cursor.x - CELL / 2.0, cursor.y - CELL / 2.0, CELL, CELL),
+                    ImageNode::new(icons.item(entry.stack.item)),
+                ));
+            }
         });
+}
+
+fn equipment_slot_at(point: Vec2) -> Option<EquipmentSlot> {
+    let positions = [
+        (EquipmentSlot::Pack, Vec2::new(-184.0, TOP + 100.0)),
+        (EquipmentSlot::Armor, Vec2::new(-128.0, TOP + 100.0)),
+        (EquipmentSlot::Shield, Vec2::new(-72.0, TOP + 100.0)),
+        (EquipmentSlot::Weapon(0), Vec2::new(-184.0, TOP + 156.0)),
+        (EquipmentSlot::Weapon(1), Vec2::new(-128.0, TOP + 156.0)),
+        (EquipmentSlot::Weapon(2), Vec2::new(-72.0, TOP + 156.0)),
+    ];
+    positions.into_iter().find_map(|(slot, center)| {
+        (point.x >= center.x && point.x < center.x + 50.0
+            && point.y >= center.y && point.y < center.y + 50.0)
+            .then_some(slot)
+    })
 }
