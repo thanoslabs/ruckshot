@@ -17,6 +17,12 @@ struct AugmentCard(usize);
 struct ExtractionMeter;
 
 #[derive(Component)]
+struct ExtractionFill;
+
+#[derive(Component)]
+struct ExtractionLabel;
+
+#[derive(Component)]
 struct RecoveredLoot;
 
 #[derive(Component)]
@@ -36,6 +42,8 @@ impl Plugin for PlaytestPlugin {
                 augment_click,
                 extraction_meter,
                 recovered_loot,
+                responsive_message,
+                responsive_extraction,
             ),
         );
     }
@@ -65,6 +73,10 @@ fn setup(mut commands: Commands, images: Option<Res<Assets<Image>>>) {
                 TextFont::from_font_size(20.0),
                 TextLayout::new_with_justify(JustifyText::Center),
                 Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Percent(4.0),
+                    top: Val::Percent(25.0),
+                    width: Val::Percent(42.0),
                     padding: UiRect::all(Val::Px(24.0)),
                     ..default()
                 },
@@ -87,7 +99,7 @@ type HudState<'w> = (
 
 fn hud((state, seed, expedition, extraction, stash): HudState, mut message: MessageText) {
     let menu = format!(
-        "RUCKSHOT\nLOADOUT PREPARATION\nSeed: {} | Stash: {} stacks\n\n[K] Deposit     [L] Withdraw\n\n[ENTER] Deploy\n\nE loot / H heal / M map / F gate",
+        "RUCKSHOT\nLOADOUT PREPARATION\nSeed: {} | Stash: {} stacks\n\n[K] Deposit     [L] Withdraw\n\n[ENTER] Deploy\n\nE loot / H heal / M map / F gate\n= / - Zoom     [ / ] UI scale",
         if seed.digits.is_empty() {
             "random"
         } else {
@@ -342,40 +354,65 @@ fn extraction_meter(
     mut commands: Commands,
     state: Res<State<GameState>>,
     extraction: Res<crate::extraction::Extraction>,
-    mut bars: Query<(Entity, &mut Node), With<ExtractionMeter>>,
-    icons: Option<Res<crate::hud::Icons>>,
+    mut bars: Query<Entity, With<ExtractionMeter>>,
+    mut fills: Query<(&mut Node, &mut BackgroundColor), With<ExtractionFill>>,
+    mut labels: Query<&mut Text, With<ExtractionLabel>>,
 ) {
     let active = extraction
         .active
         .filter(|_| *state.get() == GameState::Playing);
     let Some(index) = active else {
-        for (entity, _) in &mut bars {
+        for entity in &bars {
             commands.entity(entity).despawn();
         }
         return;
     };
-    if icons.is_none() {
-        return;
-    }
     let duration = if index == 1 { 15.0 } else { 5.0 };
     let width = (1.0 - extraction.remaining / duration).clamp(0.0, 1.0) * 40.0;
     if bars.is_empty() {
         commands.spawn((
             ExtractionMeter,
-            Node {
-                position_type: PositionType::Absolute,
-                left: Val::Percent(30.0),
-                top: Val::Percent(60.0),
-                width: Val::Percent(width),
-                height: Val::Px(8.0),
-                ..default()
-            },
+            Node { position_type: PositionType::Absolute, left: Val::Percent(30.0), top: Val::Percent(58.0), width: Val::Percent(40.0), padding: UiRect::all(Val::Px(8.0)), flex_direction: FlexDirection::Column, row_gap: Val::Px(4.0), ..default() },
             GlobalZIndex(15),
-            BackgroundColor(Color::srgb(0.35, 0.75, 0.49)),
-        ));
+            BackgroundColor(Color::srgba(0.05, 0.08, 0.09, 0.88)),
+        )).with_children(|root| {
+            root.spawn((ExtractionLabel, Text::new(""), TextFont::from_font_size(14.0)));
+            root.spawn((Node { width: Val::Percent(100.0), height: Val::Px(8.0), ..default() }, BackgroundColor(Color::srgb(0.20, 0.23, 0.23))))
+                .with_children(|bar| {
+                    bar.spawn((ExtractionFill, Node { width: Val::Percent(0.0), height: Val::Percent(100.0), ..default() }, BackgroundColor(Color::srgb(0.35, 0.75, 0.49))));
+                });
+        });
     }
-    for (_, mut node) in &mut bars {
-        node.width = Val::Percent(width);
+    let title = if extraction.contested { "CONTESTED · CLEAR HOSTILES" } else { "HOLD EXTRACTION" };
+    for mut text in &mut labels {
+        text.0 = format!("{title}  ·  {:.1}s", extraction.remaining);
+    }
+    for (mut node, mut color) in &mut fills {
+        node.width = Val::Percent(width / 40.0 * 100.0);
+        color.0 = if extraction.contested { Color::srgb(0.85, 0.28, 0.23) } else { Color::srgb(0.35, 0.75, 0.49) };
+    }
+}
+
+fn responsive_message(
+    windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
+    mut messages: Query<&mut Node, With<Message>>,
+) {
+    let narrow = windows.iter().next().is_some_and(|window| window.width() < 700.0);
+    for mut node in &mut messages {
+        node.left = Val::Percent(4.0);
+        node.top = Val::Percent(if narrow { 4.0 } else { 25.0 });
+        node.width = Val::Percent(if narrow { 92.0 } else { 42.0 });
+    }
+}
+
+fn responsive_extraction(
+    windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
+    mut panels: Query<&mut Node, With<ExtractionMeter>>,
+) {
+    let narrow = windows.iter().next().is_some_and(|window| window.width() < 700.0);
+    for mut panel in &mut panels {
+        panel.left = Val::Percent(if narrow { 6.0 } else { 30.0 });
+        panel.width = Val::Percent(if narrow { 88.0 } else { 40.0 });
     }
 }
 

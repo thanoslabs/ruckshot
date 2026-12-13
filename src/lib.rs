@@ -17,6 +17,7 @@ mod minimap;
 pub mod patterns;
 mod playtest;
 mod seed;
+mod settings;
 mod stash;
 mod stash_ui;
 mod weapons;
@@ -34,7 +35,6 @@ pub enum GameState {
     Victory,
     Defeat,
 }
-
 pub struct FoundationPlugin;
 
 impl Plugin for FoundationPlugin {
@@ -46,6 +46,8 @@ impl Plugin for FoundationPlugin {
             .init_resource::<expedition::Expedition>()
             .init_resource::<seed::SeedSelection>()
             .init_resource::<stash::Stash>()
+            .init_resource::<settings::GameSettings>()
+            .init_resource::<bevy::ui::UiScale>()
             .insert_resource(Time::<Fixed>::from_hz(60.0))
             .insert_resource(ClearColor(Color::srgb(0.08, 0.10, 0.13)))
             .add_plugins((
@@ -62,7 +64,7 @@ impl Plugin for FoundationPlugin {
                 crosshair::CrosshairPlugin,
                 stash_ui::StashUiPlugin,
             ))
-            .add_systems(Startup, (setup, stash::restore))
+            .add_systems(Startup, (setup, stash::restore, settings::restore).chain())
             .add_systems(
                 Update,
                 (
@@ -77,7 +79,7 @@ impl Plugin for FoundationPlugin {
             .add_systems(OnEnter(GameState::Defeat), stash::lose)
             .add_systems(Update, stash::prepare.run_if(in_state(GameState::Menu)))
             .add_systems(OnEnter(GameState::Loading), finish_loading)
-            .add_systems(Update, (state_controls, camera_zoom))
+            .add_systems(Update, (state_controls, settings::input))
             .add_systems(
                 Update,
                 expedition::elapsed.run_if(in_state(GameState::Playing)),
@@ -159,24 +161,5 @@ fn state_controls(
         }
         GameState::Paused if keys.just_pressed(KeyCode::Escape) => next.set(GameState::Playing),
         _ => {}
-    }
-}
-
-fn camera_zoom(
-    keys: Res<ButtonInput<KeyCode>>,
-    mut cameras: Query<&mut Projection, With<Camera2d>>,
-) {
-    for mut projection in &mut cameras {
-        if let Projection::Orthographic(ortho) = &mut *projection {
-            if keys.just_pressed(KeyCode::Equal) {
-                ortho.scale = (ortho.scale - 0.05).max(0.25);
-            }
-            if keys.just_pressed(KeyCode::Minus) {
-                ortho.scale = (ortho.scale + 0.05).min(1.5);
-            }
-            if keys.just_pressed(KeyCode::Digit0) {
-                ortho.scale = 0.4;
-            }
-        }
     }
 }
