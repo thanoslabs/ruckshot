@@ -15,7 +15,20 @@ pub struct StashUiPlugin;
 
 impl Plugin for StashUiPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (interact, draw).chain());
+        app.add_systems(Update, (interact, draw, responsive).chain());
+    }
+}
+
+fn responsive(
+    windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
+    mut panels: Query<&mut Node, With<StashUi>>,
+) {
+    let narrow = windows.iter().next().is_some_and(|window| window.width() < 700.0);
+    for mut panel in &mut panels {
+        panel.left = Val::Percent(if narrow { 4.0 } else { 51.0 });
+        panel.right = Val::Px(if narrow { 16.0 } else { 16.0 });
+        panel.top = Val::Percent(if narrow { 48.0 } else { 12.0 });
+        panel.bottom = Val::Percent(if narrow { 18.0 } else { 18.0 });
     }
 }
 

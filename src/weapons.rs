@@ -96,7 +96,7 @@ fn sample(
     mut input: ResMut<WeaponInput>,
     view: Res<crate::inventory_ui::InventoryView>,
 ) {
-    if view.open || keys.just_pressed(KeyCode::Tab) {
+    if blocks_weapon_input(view.open, keys.just_pressed(KeyCode::Tab)) {
         *input = WeaponInput::default();
         return;
     }
@@ -110,6 +110,10 @@ fn sample(
             input.select = Some(index);
         }
     }
+}
+
+fn blocks_weapon_input(inventory_open: bool, inventory_toggled: bool) -> bool {
+    inventory_open || inventory_toggled
 }
 
 pub fn ammo_type(index: usize) -> crate::items::ItemId {
@@ -126,6 +130,18 @@ pub fn item_index(item: crate::items::ItemId) -> Option<usize> {
         crate::items::ItemId::Smg => Some(1),
         crate::items::ItemId::Shotgun => Some(2),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod input_tests {
+    use super::*;
+
+    #[test]
+    fn inventory_and_toggle_frames_suppress_weapon_inputs() {
+        assert!(blocks_weapon_input(true, false));
+        assert!(blocks_weapon_input(false, true));
+        assert!(!blocks_weapon_input(false, false));
     }
 }
 
