@@ -1,6 +1,9 @@
 use bevy::prelude::*;
 
-use crate::{GameState, equipment::{EquipmentSlot, Loadout}};
+use crate::{
+    GameState,
+    equipment::{EquipmentSlot, Loadout},
+};
 
 #[derive(Resource, Default)]
 pub struct InventoryView {
@@ -256,7 +259,10 @@ fn draw(
                 {
                     root.spawn((
                         cell_node(LEFT, TOP + f32::from(h) * CELL + 5.0, 300.0, 40.0),
-                        Text::new(format!("{}  •  {} g  •  {} × {}  •  stack {}/{}", d.name, d.grams, d.width, d.height, p.stack.count, d.stack)),
+                        Text::new(format!(
+                            "{}  •  {} g  •  {} × {}  •  stack {}/{}",
+                            d.name, d.grams, d.width, d.height, p.stack.count, d.stack
+                        )),
                         TextFont::from_font_size(14.0),
                     ));
                 }
@@ -307,8 +313,10 @@ fn equipment_slot_at(point: Vec2) -> Option<EquipmentSlot> {
         (EquipmentSlot::Weapon(2), Vec2::new(-72.0, TOP + 156.0)),
     ];
     positions.into_iter().find_map(|(slot, center)| {
-        (point.x >= center.x && point.x < center.x + 50.0
-            && point.y >= center.y && point.y < center.y + 50.0)
+        (point.x >= center.x
+            && point.x < center.x + 50.0
+            && point.y >= center.y
+            && point.y < center.y + 50.0)
             .then_some(slot)
     })
 }

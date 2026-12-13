@@ -69,7 +69,9 @@ impl Loadout {
             EquipmentSlot::Armor => std::mem::replace(&mut armor, incoming.item),
             EquipmentSlot::Shield => std::mem::replace(&mut shield, incoming.item),
             EquipmentSlot::Pack => {
-                let Some((width, height)) = backpack_grid(incoming.item).map(|grid| grid.dimensions()) else {
+                let Some((width, height)) =
+                    backpack_grid(incoming.item).map(|grid| grid.dimensions())
+                else {
                     return false;
                 };
                 if !storage.resize(width, height) {
@@ -183,14 +185,30 @@ mod tests {
     #[test]
     fn equipment_swap_preserves_items_and_rejects_invalid_items() {
         let mut loadout = Loadout::default();
-        assert!(loadout.storage.insert(Stack { item: ItemId::Armor, count: 1 }));
-        let index = loadout.storage.entries().iter().position(|entry| entry.stack.item == ItemId::Armor).unwrap();
+        assert!(loadout.storage.insert(Stack {
+            item: ItemId::Armor,
+            count: 1
+        }));
+        let index = loadout
+            .storage
+            .entries()
+            .iter()
+            .position(|entry| entry.stack.item == ItemId::Armor)
+            .unwrap();
         let before_total = loadout.storage.grams() + loadout.armor.definition().grams as u64;
         assert!(loadout.equip_from_storage(index, EquipmentSlot::Armor));
         assert_eq!(loadout.armor, ItemId::Armor);
         assert_eq!(loadout.storage.count(ItemId::Armor), 1);
-        assert_eq!(loadout.storage.grams() + loadout.armor.definition().grams as u64, before_total);
-        let index = loadout.storage.entries().iter().position(|entry| entry.stack.item == ItemId::Medkit).unwrap();
+        assert_eq!(
+            loadout.storage.grams() + loadout.armor.definition().grams as u64,
+            before_total
+        );
+        let index = loadout
+            .storage
+            .entries()
+            .iter()
+            .position(|entry| entry.stack.item == ItemId::Medkit)
+            .unwrap();
         let before = loadout.storage.clone();
         assert!(!loadout.equip_from_storage(index, EquipmentSlot::Shield));
         assert_eq!(loadout.storage, before);
@@ -198,8 +216,17 @@ mod tests {
 
     #[test]
     fn full_storage_rejects_equipment_swap_without_losing_item() {
-        let mut loadout = Loadout { pack: ItemId::Scout, storage: Grid::new(1, 1), weapons: [ItemId::Pistol, ItemId::Smg, ItemId::Shotgun], armor: ItemId::Armor, shield: ItemId::Shield };
-        assert!(loadout.storage.insert(Stack { item: ItemId::Armor, count: 1 }));
+        let mut loadout = Loadout {
+            pack: ItemId::Scout,
+            storage: Grid::new(1, 1),
+            weapons: [ItemId::Pistol, ItemId::Smg, ItemId::Shotgun],
+            armor: ItemId::Armor,
+            shield: ItemId::Shield,
+        };
+        assert!(loadout.storage.insert(Stack {
+            item: ItemId::Armor,
+            count: 1
+        }));
         let before = loadout.storage.clone();
         assert!(!loadout.equip_from_storage(0, EquipmentSlot::Armor));
         assert_eq!(loadout.armor, ItemId::Armor);
