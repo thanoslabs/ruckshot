@@ -36,6 +36,7 @@ fn interact(
     windows: Query<&Window>,
     mut view: ResMut<InventoryView>,
     mut loadout: ResMut<Loadout>,
+    mut stash: ResMut<crate::stash::Stash>,
 ) {
     if keys.just_pressed(KeyCode::Tab) {
         view.open = !view.open;
@@ -44,6 +45,18 @@ fn interact(
     }
     if !view.open {
         return;
+    }
+    if keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight) {
+        let slot = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4]
+            .into_iter().position(|key| keys.just_pressed(key));
+        if let Some(slot) = slot
+            && let Some((x, y)) = view.hover
+            && let Some(entry) = loadout.storage.entries().iter().find(|p| {
+                p.stack.item.cells(p.rotated).iter().any(|(dx, dy)| p.x + dx == x && p.y + dy == y)
+            })
+        {
+            crate::stash::assign_hotbar(&mut stash, slot, Some(entry.stack.item));
+        }
     }
     if keys.just_pressed(KeyCode::KeyR) {
         view.rotated = !view.rotated;

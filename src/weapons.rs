@@ -49,6 +49,7 @@ pub struct Arsenal {
     pub magazines: [u32; 3],
     cooldown: f32,
     pub(crate) reload: f32,
+    pub(crate) reload_total: f32,
 }
 
 impl Default for Arsenal {
@@ -58,6 +59,7 @@ impl Default for Arsenal {
             magazines: [12, 30, 6],
             cooldown: 0.0,
             reload: 0.0,
+            reload_total: 0.0,
         }
     }
 }
@@ -143,6 +145,7 @@ fn fire(
     {
         arsenal.selected = index;
         arsenal.reload = 0.0;
+        arsenal.reload_total = 0.0;
     }
     let slot = arsenal.selected;
     let Some(i) = loadout.weapons.get(slot).copied().and_then(item_index) else {
@@ -160,6 +163,7 @@ fn fire(
                 .storage
                 .consume(ammo, weapon.capacity - arsenal.magazines[slot]);
             arsenal.magazines[slot] += rounds;
+            arsenal.reload_total = 0.0;
         }
         input.reload = false;
         return;
@@ -169,6 +173,7 @@ fn fire(
         && loadout.storage.count(ammo) > 0
     {
         arsenal.reload = weapon.reload / build.reload_factor();
+        arsenal.reload_total = arsenal.reload;
         return;
     }
     if !input.fire || arsenal.cooldown > 0.0 || arsenal.magazines[slot] == 0 {

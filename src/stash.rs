@@ -2,9 +2,22 @@ use bevy::prelude::*;
 
 use crate::{equipment::Loadout, items::Stack};
 
-#[derive(Resource, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Resource, serde::Serialize, serde::Deserialize)]
 pub struct Stash {
+    #[serde(default)]
     pub items: Vec<Stack>,
+    #[serde(default = "default_hotbar")]
+    pub hotbar: [Option<crate::items::ItemId>; 4],
+}
+
+fn default_hotbar() -> [Option<crate::items::ItemId>; 4] {
+    [Some(crate::items::ItemId::Medkit), None, None, None]
+}
+
+impl Default for Stash {
+    fn default() -> Self {
+        Self { items: Vec::new(), hotbar: default_hotbar() }
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -100,6 +113,34 @@ pub(crate) fn withdraw(stash: &mut Stash, loadout: &mut Loadout) {
         && loadout.storage.insert(stack)
     {
         stash.items.pop();
+        save(stash);
+    }
+}
+
+pub(crate) fn withdraw_at(stash: &mut Stash, loadout: &mut Loadout, index: usize) -> bool {
+    let Some(stack) = stash.items.get(index).copied() else {
+        return false;
+    };
+    if !loadout.storage.insert(stack) {
+        return false;
+    }
+    stash.items.remove(index);
+    save(stash);
+    true
+}
+
+pub(crate) fn deposit_at(stash: &mut Stash, loadout: &mut Loadout, index: usize) -> bool {
+    let Some(stack) = loadout.storage.remove(index) else {
+        return false;
+    };
+    stash.items.push(stack);
+    save(stash);
+    true
+}
+
+pub(crate) fn assign_hotbar(stash: &mut Stash, slot: usize, item: Option<crate::items::ItemId>) {
+    if slot < stash.hotbar.len() {
+        stash.hotbar[slot] = item.filter(|id| *id == crate::items::ItemId::Medkit);
         save(stash);
     }
 }
