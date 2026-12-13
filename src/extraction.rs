@@ -22,6 +22,7 @@ pub fn zones() -> [(Vec2, Color); 3] {
 pub struct Extraction {
     pub remaining: f32,
     pub active: Option<usize>,
+    pub contested: bool,
 }
 
 pub fn tick(
@@ -53,15 +54,36 @@ pub fn tick(
         extraction.active = Some(index);
         extraction.remaining = if index == 1 { CONTESTED } else { STANDARD };
     }
-    if index == 1
-        && enemies
-            .iter()
-            .any(|(pose, hp)| hp.0 > 0.0 && pose.translation.truncate().distance(position) < 192.0)
-    {
+    extraction.contested = index == 1
+        && extraction_is_contested(position, enemies.iter().map(|(pose, hp)| {
+            (pose.translation.truncate(), hp.0 > 0.0)
+        }));
+    if extraction.contested {
         return;
     }
     extraction.remaining = (extraction.remaining - time.delta_secs()).max(0.0);
     if extraction.remaining == 0.0 {
         next.set(GameState::Victory);
+    }
+}
+
+fn extraction_is_contested(player: Vec2, enemies: impl Iterator<Item = (Vec2, bool)>) -> bool {
+    enemies.any(|(position, alive)| alive && position.distance(player) < 192.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_live_nearby_enemies_contest_extraction() {
+        assert!(extraction_is_contested(
+            Vec2::ZERO,
+            [(Vec2::new(100.0, 0.0), true)].into_iter(),
+        ));
+        assert!(!extraction_is_contested(
+            Vec2::ZERO,
+            [(Vec2::new(100.0, 0.0), false), (Vec2::new(250.0, 0.0), true)].into_iter(),
+        ));
     }
 }
