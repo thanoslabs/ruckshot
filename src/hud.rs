@@ -44,6 +44,13 @@ struct WeaponIcon;
 #[derive(Component)]
 struct HotbarIcon(usize);
 
+type HotbarImages<'w, 's> = Query<
+    'w,
+    's,
+    (&'static HotbarIcon, &'static mut ImageNode),
+    (With<HotbarIcon>, Without<WeaponIcon>),
+>;
+
 #[derive(Resource)]
 pub(crate) struct Icons([Handle<Image>; 14]);
 
@@ -505,8 +512,8 @@ fn update(
     mut roots: Query<&mut Visibility, With<HudRoot>>,
     mut meters: Query<(&Meter, &mut Node, &mut BackgroundColor)>,
     mut counters: Query<(&Counter, &mut Text)>,
-    mut weapons: Query<&mut ImageNode, With<WeaponIcon>>,
-    mut hotbar_icons: Query<(&HotbarIcon, &mut ImageNode)>,
+    mut weapons: Query<&mut ImageNode, (With<WeaponIcon>, Without<HotbarIcon>)>,
+    mut hotbar_icons: HotbarImages,
 ) {
     for mut visibility in &mut roots {
         *visibility = if *state.get() == GameState::Playing {
