@@ -87,7 +87,7 @@ type HudState<'w> = (
 
 fn hud((state, seed, expedition, extraction, stash): HudState, mut message: MessageText) {
     let menu = format!(
-        "RUCKSHOT\nLOADOUT PREPARATION\nSeed: {} | Stash: {} stacks\n\n[K] Deposit     [L] Withdraw\n\n[ENTER] Deploy\n\nE loot / H heal / M map / F gate",
+        "RUCKSHOT\nLOADOUT PREPARATION\nSeed: {} | Stash: {} stacks\n\n[K] Deposit     [L] Withdraw\n\n[ENTER] Deploy\n\nE loot / H heal / M map / F gate\n= / - Zoom     [ / ] UI scale",
         if seed.digits.is_empty() {
             "random"
         } else {
