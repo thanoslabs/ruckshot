@@ -15,7 +15,10 @@ pub struct GameSettings {
 
 impl Default for GameSettings {
     fn default() -> Self {
-        Self { zoom: DEFAULT_ZOOM, ui_scale: 1.0 }
+        Self {
+            zoom: DEFAULT_ZOOM,
+            ui_scale: 1.0,
+        }
     }
 }
 
@@ -33,7 +36,11 @@ fn read() -> Option<String> {
 
 #[cfg(target_arch = "wasm32")]
 fn read() -> Option<String> {
-    web_sys::window()?.local_storage().ok()??.get_item("ruckshot-settings-v1").ok()?
+    web_sys::window()?
+        .local_storage()
+        .ok()??
+        .get_item("ruckshot-settings-v1")
+        .ok()?
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -45,7 +52,9 @@ fn write(value: &str) {
 
 #[cfg(target_arch = "wasm32")]
 fn write(value: &str) {
-    if let Some(storage) = web_sys::window().and_then(|window| window.local_storage().ok().flatten()) {
+    if let Some(storage) =
+        web_sys::window().and_then(|window| window.local_storage().ok().flatten())
+    {
         let _ = storage.set_item("ruckshot-settings-v1", value);
     }
 }
@@ -120,7 +129,10 @@ mod tests {
 
     #[test]
     fn restored_settings_are_clamped_to_supported_ranges() {
-        let mut settings = GameSettings { zoom: -2.0, ui_scale: 20.0 };
+        let mut settings = GameSettings {
+            zoom: -2.0,
+            ui_scale: 20.0,
+        };
         settings.clamp();
         assert_eq!(settings.zoom, MIN_ZOOM);
         assert_eq!(settings.ui_scale, MAX_UI_SCALE);
