@@ -140,7 +140,10 @@ mod tests {
 
     #[test]
     fn zoom_and_ui_scale_survive_persistence_round_trip() {
-        let settings = GameSettings { zoom: 0.65, ui_scale: 1.2 };
+        let settings = GameSettings {
+            zoom: 0.65,
+            ui_scale: 1.2,
+        };
         let encoded = serde_json::to_string(&settings).unwrap();
         let restored: GameSettings = serde_json::from_str(&encoded).unwrap();
         assert_eq!(restored.zoom, settings.zoom);

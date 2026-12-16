@@ -55,9 +55,12 @@ pub fn tick(
         extraction.remaining = if index == 1 { CONTESTED } else { STANDARD };
     }
     extraction.contested = index == 1
-        && extraction_is_contested(position, enemies.iter().map(|(pose, hp)| {
-            (pose.translation.truncate(), hp.0 > 0.0)
-        }));
+        && extraction_is_contested(
+            position,
+            enemies
+                .iter()
+                .map(|(pose, hp)| (pose.translation.truncate(), hp.0 > 0.0)),
+        );
     if extraction.contested {
         return;
     }
@@ -83,7 +86,11 @@ mod tests {
         ));
         assert!(!extraction_is_contested(
             Vec2::ZERO,
-            [(Vec2::new(100.0, 0.0), false), (Vec2::new(250.0, 0.0), true)].into_iter(),
+            [
+                (Vec2::new(100.0, 0.0), false),
+                (Vec2::new(250.0, 0.0), true)
+            ]
+            .into_iter(),
         ));
     }
 }

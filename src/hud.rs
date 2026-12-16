@@ -308,11 +308,26 @@ fn responsive_layout(
     mut panels: Query<&mut Node, (With<HudPanel>, Without<HudBottomRow>)>,
     mut hotbars: Query<&mut Node, (With<HudHotbar>, Without<HudBottomRow>)>,
 ) {
-    let narrow = windows.iter().next().is_some_and(|window| window.width() < 700.0);
+    let narrow = windows
+        .iter()
+        .next()
+        .is_some_and(|window| window.width() < 700.0);
     for mut row in &mut rows {
-        row.flex_direction = if narrow { FlexDirection::Column } else { FlexDirection::Row };
-        row.align_items = if narrow { AlignItems::Stretch } else { AlignItems::End };
-        row.justify_content = if narrow { JustifyContent::End } else { JustifyContent::SpaceBetween };
+        row.flex_direction = if narrow {
+            FlexDirection::Column
+        } else {
+            FlexDirection::Row
+        };
+        row.align_items = if narrow {
+            AlignItems::Stretch
+        } else {
+            AlignItems::End
+        };
+        row.justify_content = if narrow {
+            JustifyContent::End
+        } else {
+            JustifyContent::SpaceBetween
+        };
     }
     for mut panel in &mut panels {
         panel.width = Val::Percent(if narrow { 100.0 } else { 25.0 });
@@ -406,16 +421,19 @@ fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
                 Counter::Region,
                 label("REGION 01", 13.0),
             ));
-            root.spawn((Node {
-                position_type: PositionType::Absolute,
-                bottom: Val::Px(20.0),
-                left: Val::Px(12.0),
-                right: Val::Px(12.0),
-                column_gap: Val::Px(8.0),
-                justify_content: JustifyContent::SpaceBetween,
-                align_items: AlignItems::End,
-                ..default()
-            }, HudBottomRow))
+            root.spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    bottom: Val::Px(20.0),
+                    left: Val::Px(12.0),
+                    right: Val::Px(12.0),
+                    column_gap: Val::Px(8.0),
+                    justify_content: JustifyContent::SpaceBetween,
+                    align_items: AlignItems::End,
+                    ..default()
+                },
+                HudBottomRow,
+            ))
             .with_children(|row| {
                 row.spawn((
                     Node {
@@ -452,12 +470,15 @@ fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
                         });
                     }
                 });
-                row.spawn((Node {
-                    width: Val::Percent(42.0),
-                    column_gap: Val::Px(4.0),
-                    justify_content: JustifyContent::Center,
-                    ..default()
-                }, HudHotbar))
+                row.spawn((
+                    Node {
+                        width: Val::Percent(42.0),
+                        column_gap: Val::Px(4.0),
+                        justify_content: JustifyContent::Center,
+                        ..default()
+                    },
+                    HudHotbar,
+                ))
                 .with_children(|p| {
                     for i in 0..4 {
                         p.spawn((

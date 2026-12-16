@@ -364,8 +364,14 @@ fn use_medkit(
     if consumable_input_blocked(inventory.open) {
         return;
     }
-    let selected_slot = [KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7]
-        .into_iter().position(|key| keys.just_pressed(key));
+    let selected_slot = [
+        KeyCode::Digit4,
+        KeyCode::Digit5,
+        KeyCode::Digit6,
+        KeyCode::Digit7,
+    ]
+    .into_iter()
+    .position(|key| keys.just_pressed(key));
     let is_legacy_heal = keys.just_pressed(KeyCode::KeyH);
     let Some(item) = selected_slot
         .and_then(|slot| stash.hotbar[slot])

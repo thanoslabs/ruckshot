@@ -173,8 +173,16 @@ mod tests {
     #[test]
     fn stash_items_and_hotbar_round_trip_through_persistence_format() {
         let stash = Stash {
-            items: vec![Stack { item: crate::items::ItemId::Ammo, count: 42 }],
-            hotbar: [Some(crate::items::ItemId::Medkit), None, None, Some(crate::items::ItemId::Medkit)],
+            items: vec![Stack {
+                item: crate::items::ItemId::Ammo,
+                count: 42,
+            }],
+            hotbar: [
+                Some(crate::items::ItemId::Medkit),
+                None,
+                None,
+                Some(crate::items::ItemId::Medkit),
+            ],
         };
         let encoded = serde_json::to_string(&stash).unwrap();
         let restored: Stash = serde_json::from_str(&encoded).unwrap();
@@ -191,7 +199,10 @@ mod tests {
     #[test]
     fn stash_transfers_preserve_item_counts() {
         let mut stash = Stash::default();
-        stash.items.push(Stack { item: crate::items::ItemId::Ammo, count: 24 });
+        stash.items.push(Stack {
+            item: crate::items::ItemId::Ammo,
+            count: 24,
+        });
         let mut loadout = Loadout::default();
         let before = stash.items.iter().map(|stack| stack.count).sum::<u32>()
             + loadout.storage.count(crate::items::ItemId::Ammo);
@@ -201,7 +212,12 @@ mod tests {
                 + loadout.storage.count(crate::items::ItemId::Ammo),
             before,
         );
-        let index = loadout.storage.entries().iter().position(|entry| entry.stack.item == crate::items::ItemId::Ammo).unwrap();
+        let index = loadout
+            .storage
+            .entries()
+            .iter()
+            .position(|entry| entry.stack.item == crate::items::ItemId::Ammo)
+            .unwrap();
         assert!(deposit_stack(&mut stash, &mut loadout, index));
         assert_eq!(
             stash.items.iter().map(|stack| stack.count).sum::<u32>()
