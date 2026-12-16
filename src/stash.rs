@@ -16,7 +16,10 @@ fn default_hotbar() -> [Option<crate::items::ItemId>; 4] {
 
 impl Default for Stash {
     fn default() -> Self {
-        Self { items: Vec::new(), hotbar: default_hotbar() }
+        Self {
+            items: Vec::new(),
+            hotbar: default_hotbar(),
+        }
     }
 }
 

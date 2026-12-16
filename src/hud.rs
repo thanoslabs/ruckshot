@@ -533,7 +533,9 @@ fn update(
             Meter::Armor => defense.integrity / 40.0,
             Meter::Weight => kg / 40.0,
             Meter::Experience => build.xp as f32 / build.threshold().max(1) as f32,
-            Meter::Reload if arsenal.reload_total > 0.0 => 1.0 - arsenal.reload / arsenal.reload_total,
+            Meter::Reload if arsenal.reload_total > 0.0 => {
+                1.0 - arsenal.reload / arsenal.reload_total
+            }
             Meter::Reload => 0.0,
         };
         let target = fraction.clamp(0.0, 1.0) * 100.0;
@@ -561,8 +563,10 @@ fn update(
                 )
             ),
             Counter::Weight => format!("{kg:.1} kg  {used}/{}", usize::from(w) * usize::from(h)),
-            Counter::Hotbar(slot) => stash.hotbar[*slot]
-                .map_or_else(|| "–".to_owned(), |item| loadout.storage.count(item).to_string()),
+            Counter::Hotbar(slot) => stash.hotbar[*slot].map_or_else(
+                || "–".to_owned(),
+                |item| loadout.storage.count(item).to_string(),
+            ),
             Counter::Level => format!(" LV {} ", build.level + 1),
             Counter::Stamina => format!(
                 "DODGE {}{}",
@@ -583,7 +587,8 @@ fn update(
             image.image = icons.item(loadout.weapons[arsenal.selected]);
         }
         for (slot, mut image) in &mut hotbar_icons {
-            image.image = stash.hotbar[slot.0].map_or_else(|| icons.0[6].clone(), |item| icons.item(item));
+            image.image =
+                stash.hotbar[slot.0].map_or_else(|| icons.0[6].clone(), |item| icons.item(item));
         }
     }
 }

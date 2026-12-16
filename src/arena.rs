@@ -360,12 +360,19 @@ fn use_medkit(
     mut player: Query<&mut Health, With<Player>>,
     build: Res<crate::augments::RunBuild>,
 ) {
-    let selected_slot = [KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7]
-        .into_iter().position(|key| keys.just_pressed(key));
+    let selected_slot = [
+        KeyCode::Digit4,
+        KeyCode::Digit5,
+        KeyCode::Digit6,
+        KeyCode::Digit7,
+    ]
+    .into_iter()
+    .position(|key| keys.just_pressed(key));
     let is_legacy_heal = keys.just_pressed(KeyCode::KeyH);
-    let Some(item) = selected_slot.and_then(|slot| stash.hotbar[slot]).or_else(|| {
-        is_legacy_heal.then_some(crate::items::ItemId::Medkit)
-    }) else {
+    let Some(item) = selected_slot
+        .and_then(|slot| stash.hotbar[slot])
+        .or_else(|| is_legacy_heal.then_some(crate::items::ItemId::Medkit))
+    else {
         return;
     };
     if let Some(mut hp) = player.iter_mut().next()
@@ -373,7 +380,11 @@ fn use_medkit(
         && hp.0 < 100.0
         && loadout.storage.consume(item, 1) == 1
     {
-        let strength = if item == crate::items::ItemId::Medkit { 35.0 } else { 0.0 };
+        let strength = if item == crate::items::ItemId::Medkit {
+            35.0
+        } else {
+            0.0
+        };
         hp.0 = (hp.0 + strength * build.heal_factor()).min(100.0);
     }
 }

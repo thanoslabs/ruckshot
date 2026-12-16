@@ -50,12 +50,22 @@ fn interact(
         return;
     }
     if keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight) {
-        let slot = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4]
-            .into_iter().position(|key| keys.just_pressed(key));
+        let slot = [
+            KeyCode::Digit1,
+            KeyCode::Digit2,
+            KeyCode::Digit3,
+            KeyCode::Digit4,
+        ]
+        .into_iter()
+        .position(|key| keys.just_pressed(key));
         if let Some(slot) = slot
             && let Some((x, y)) = view.hover
             && let Some(entry) = loadout.storage.entries().iter().find(|p| {
-                p.stack.item.cells(p.rotated).iter().any(|(dx, dy)| p.x + dx == x && p.y + dy == y)
+                p.stack
+                    .item
+                    .cells(p.rotated)
+                    .iter()
+                    .any(|(dx, dy)| p.x + dx == x && p.y + dy == y)
             })
         {
             crate::stash::assign_hotbar(&mut stash, slot, Some(entry.stack.item));

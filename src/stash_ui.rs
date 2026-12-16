@@ -33,8 +33,12 @@ fn interact(
             continue;
         }
         match action {
-            StashAction::Deposit(index) => crate::stash::deposit_at(&mut stash, &mut loadout, *index),
-            StashAction::Withdraw(index) => crate::stash::withdraw_at(&mut stash, &mut loadout, *index),
+            StashAction::Deposit(index) => {
+                crate::stash::deposit_at(&mut stash, &mut loadout, *index)
+            }
+            StashAction::Withdraw(index) => {
+                crate::stash::withdraw_at(&mut stash, &mut loadout, *index)
+            }
         };
     }
 }
@@ -101,13 +105,32 @@ fn draw(
 }
 
 fn stash_row(parent: &mut ChildSpawnerCommands, icons: &Icons, stack: Stack, action: StashAction) {
-    parent.spawn((
-        action,
-        Button,
-        Node { width: Val::Px(94.0), min_height: Val::Px(44.0), padding: UiRect::all(Val::Px(4.0)), align_items: AlignItems::Center, column_gap: Val::Px(5.0), ..default() },
-        BackgroundColor(Color::srgb(0.20, 0.27, 0.29)),
-    )).with_children(|row| {
-        row.spawn((ImageNode::new(icons.item(stack.item)), Node { width: Val::Px(24.0), height: Val::Px(24.0), ..default() }));
-        row.spawn((Text::new(format!("{} ×{}", stack.item.definition().name, stack.count)), TextFont::from_font_size(11.0)));
-    });
+    parent
+        .spawn((
+            action,
+            Button,
+            Node {
+                width: Val::Px(94.0),
+                min_height: Val::Px(44.0),
+                padding: UiRect::all(Val::Px(4.0)),
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(5.0),
+                ..default()
+            },
+            BackgroundColor(Color::srgb(0.20, 0.27, 0.29)),
+        ))
+        .with_children(|row| {
+            row.spawn((
+                ImageNode::new(icons.item(stack.item)),
+                Node {
+                    width: Val::Px(24.0),
+                    height: Val::Px(24.0),
+                    ..default()
+                },
+            ));
+            row.spawn((
+                Text::new(format!("{} ×{}", stack.item.definition().name, stack.count)),
+                TextFont::from_font_size(11.0),
+            ));
+        });
 }
