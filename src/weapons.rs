@@ -133,18 +133,6 @@ pub fn item_index(item: crate::items::ItemId) -> Option<usize> {
     }
 }
 
-#[cfg(test)]
-mod input_tests {
-    use super::*;
-
-    #[test]
-    fn inventory_and_toggle_frames_suppress_weapon_inputs() {
-        assert!(blocks_weapon_input(true, false));
-        assert!(blocks_weapon_input(false, true));
-        assert!(!blocks_weapon_input(false, false));
-    }
-}
-
 fn fire(
     mut commands: Commands,
     time: Res<Time<Fixed>>,
@@ -221,5 +209,17 @@ fn fire(
             Sprite::from_color(Color::srgb(1.0, 0.85, 0.3), Vec2::new(8.0, 4.0)),
             Transform::from_translation(player.translation + (direction * 18.0).extend(1.0)),
         ));
+    }
+}
+
+#[cfg(test)]
+mod input_tests {
+    use super::*;
+
+    #[test]
+    fn inventory_and_toggle_frames_suppress_weapon_inputs() {
+        assert!(blocks_weapon_input(true, false));
+        assert!(blocks_weapon_input(false, true));
+        assert!(!blocks_weapon_input(false, false));
     }
 }

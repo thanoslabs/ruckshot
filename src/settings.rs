@@ -82,7 +82,6 @@ pub fn restore(
             orthographic.scale = settings.zoom;
         }
     }
-    save(&settings);
 }
 
 pub fn input(

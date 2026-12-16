@@ -354,7 +354,7 @@ fn extraction_meter(
     mut commands: Commands,
     state: Res<State<GameState>>,
     extraction: Res<crate::extraction::Extraction>,
-    mut bars: Query<Entity, With<ExtractionMeter>>,
+    bars: Query<Entity, With<ExtractionMeter>>,
     mut fills: Query<(&mut Node, &mut BackgroundColor), With<ExtractionFill>>,
     mut labels: Query<&mut Text, With<ExtractionLabel>>,
 ) {

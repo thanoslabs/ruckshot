@@ -12,6 +12,17 @@ use crate::{
 
 pub struct HudPlugin;
 
+type ResponsivePanels<'w, 's> =
+    Query<'w, 's, &'static mut Node, (With<HudPanel>, Without<HudBottomRow>, Without<HudHotbar>)>;
+type ResponsiveHotbars<'w, 's> =
+    Query<'w, 's, &'static mut Node, (With<HudHotbar>, Without<HudBottomRow>, Without<HudPanel>)>;
+type HotbarImages<'w, 's> = Query<
+    'w,
+    's,
+    (&'static HotbarIcon, &'static mut ImageNode),
+    (With<HotbarIcon>, Without<WeaponIcon>),
+>;
+
 #[derive(Component)]
 struct HudRoot;
 
@@ -52,13 +63,6 @@ struct WeaponIcon;
 
 #[derive(Component)]
 struct HotbarIcon(usize);
-
-type HotbarImages<'w, 's> = Query<
-    'w,
-    's,
-    (&'static HotbarIcon, &'static mut ImageNode),
-    (With<HotbarIcon>, Without<WeaponIcon>),
->;
 
 #[derive(Resource)]
 pub(crate) struct Icons([Handle<Image>; 14]);
@@ -305,8 +309,8 @@ impl Plugin for HudPlugin {
 fn responsive_layout(
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     mut rows: Query<&mut Node, With<HudBottomRow>>,
-    mut panels: Query<&mut Node, (With<HudPanel>, Without<HudBottomRow>)>,
-    mut hotbars: Query<&mut Node, (With<HudHotbar>, Without<HudBottomRow>)>,
+    mut panels: ResponsivePanels,
+    mut hotbars: ResponsiveHotbars,
 ) {
     let narrow = windows
         .iter()

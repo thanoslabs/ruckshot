@@ -70,7 +70,7 @@ pub fn tick(
     }
 }
 
-fn extraction_is_contested(player: Vec2, enemies: impl Iterator<Item = (Vec2, bool)>) -> bool {
+fn extraction_is_contested(player: Vec2, mut enemies: impl Iterator<Item = (Vec2, bool)>) -> bool {
     enemies.any(|(position, alive)| alive && position.distance(player) < 192.0)
 }
 
