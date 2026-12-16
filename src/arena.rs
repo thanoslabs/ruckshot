@@ -355,19 +355,17 @@ fn open_crate(
 
 fn use_medkit(
     keys: Res<ButtonInput<KeyCode>>,
+    inventory: Res<crate::inventory_ui::InventoryView>,
     mut loadout: ResMut<crate::equipment::Loadout>,
     stash: Res<crate::stash::Stash>,
     mut player: Query<&mut Health, With<Player>>,
     build: Res<crate::augments::RunBuild>,
 ) {
-    let selected_slot = [
-        KeyCode::Digit4,
-        KeyCode::Digit5,
-        KeyCode::Digit6,
-        KeyCode::Digit7,
-    ]
-    .into_iter()
-    .position(|key| keys.just_pressed(key));
+    if consumable_input_blocked(inventory.open) {
+        return;
+    }
+    let selected_slot = [KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7]
+        .into_iter().position(|key| keys.just_pressed(key));
     let is_legacy_heal = keys.just_pressed(KeyCode::KeyH);
     let Some(item) = selected_slot
         .and_then(|slot| stash.hotbar[slot])
@@ -386,6 +384,21 @@ fn use_medkit(
             0.0
         };
         hp.0 = (hp.0 + strength * build.heal_factor()).min(100.0);
+    }
+}
+
+fn consumable_input_blocked(inventory_open: bool) -> bool {
+    inventory_open
+}
+
+#[cfg(test)]
+mod input_tests {
+    use super::*;
+
+    #[test]
+    fn hotbar_use_is_blocked_while_inventory_is_open() {
+        assert!(consumable_input_blocked(true));
+        assert!(!consumable_input_blocked(false));
     }
 }
 
