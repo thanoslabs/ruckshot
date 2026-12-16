@@ -18,6 +18,7 @@ pub mod patterns;
 mod playtest;
 mod seed;
 mod stash;
+mod stash_ui;
 mod weapons;
 pub mod world;
 mod world_view;
@@ -59,6 +60,7 @@ impl Plugin for FoundationPlugin {
                 minimap::MinimapPlugin,
                 hud::HudPlugin,
                 crosshair::CrosshairPlugin,
+                stash_ui::StashUiPlugin,
             ))
             .add_systems(Startup, (setup, stash::restore))
             .add_systems(

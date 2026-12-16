@@ -22,23 +22,27 @@ enum Meter {
     Armor,
     Weight,
     Experience,
+    Reload,
 }
 
 #[derive(Component, Clone, Copy)]
 enum Counter {
     Ammo,
     Weight,
-    Medkit,
     Level,
     Region,
     Stamina,
     Health,
     Shield,
     Armor,
+    Hotbar(usize),
 }
 
 #[derive(Component)]
 struct WeaponIcon;
+
+#[derive(Component)]
+struct HotbarIcon(usize);
 
 #[derive(Resource)]
 pub(crate) struct Icons([Handle<Image>; 14]);
@@ -425,11 +429,9 @@ fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
                             bg,
                         ))
                         .with_children(|slot| {
-                            if i == 0 {
-                                slot.spawn(label("H", 10.0));
-                                slot.spawn(icon(icons.0[6].clone(), 24.0));
-                                slot.spawn((Counter::Medkit, label("", 12.0)));
-                            }
+                            slot.spawn(label(["4", "5", "6", "7"][i], 10.0));
+                            slot.spawn((HotbarIcon(i), icon(icons.0[6].clone(), 24.0)));
+                            slot.spawn((Counter::Hotbar(i), label("", 12.0)));
                         });
                     }
                 });
@@ -450,6 +452,7 @@ fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
                         line.spawn((WeaponIcon, icon(icons.0[3].clone(), 40.0)));
                         line.spawn((Counter::Ammo, label("", 20.0)));
                     });
+                    bar(p, Meter::Reload, Color::srgb(0.84, 0.69, 0.35), 4.0);
                     p.spawn(Node {
                         align_items: AlignItems::Center,
                         column_gap: Val::Px(6.0),
@@ -493,15 +496,17 @@ type HudResources<'w> = (
     Res<'w, RunBuild>,
     Res<'w, crate::arena::Round>,
     Option<Res<'w, Icons>>,
+    Res<'w, crate::stash::Stash>,
 );
 
 fn update(
-    (state, arsenal, loadout, build, round, icons): HudResources,
+    (state, arsenal, loadout, build, round, icons, stash): HudResources,
     player: Query<(&Health, &Defense, &crate::controls::Dodge), With<Player>>,
     mut roots: Query<&mut Visibility, With<HudRoot>>,
     mut meters: Query<(&Meter, &mut Node, &mut BackgroundColor)>,
     mut counters: Query<(&Counter, &mut Text)>,
     mut weapons: Query<&mut ImageNode, With<WeaponIcon>>,
+    mut hotbar_icons: Query<(&HotbarIcon, &mut ImageNode)>,
 ) {
     for mut visibility in &mut roots {
         *visibility = if *state.get() == GameState::Playing {
@@ -528,6 +533,8 @@ fn update(
             Meter::Armor => defense.integrity / 40.0,
             Meter::Weight => kg / 40.0,
             Meter::Experience => build.xp as f32 / build.threshold().max(1) as f32,
+            Meter::Reload if arsenal.reload_total > 0.0 => 1.0 - arsenal.reload / arsenal.reload_total,
+            Meter::Reload => 0.0,
         };
         let target = fraction.clamp(0.0, 1.0) * 100.0;
         node.width = Val::Percent(target);
@@ -547,12 +554,15 @@ fn update(
             Counter::Ammo => format!(
                 "{} / {}",
                 arsenal.magazines[arsenal.selected],
-                loadout
-                    .storage
-                    .count(crate::weapons::ammo_type(arsenal.selected))
+                loadout.storage.count(
+                    crate::weapons::item_index(loadout.weapons[arsenal.selected])
+                        .map(crate::weapons::ammo_type)
+                        .unwrap_or(crate::items::ItemId::Ammo),
+                )
             ),
             Counter::Weight => format!("{kg:.1} kg  {used}/{}", usize::from(w) * usize::from(h)),
-            Counter::Medkit => loadout.storage.count(ItemId::Medkit).to_string(),
+            Counter::Hotbar(slot) => stash.hotbar[*slot]
+                .map_or_else(|| "–".to_owned(), |item| loadout.storage.count(item).to_string()),
             Counter::Level => format!(" LV {} ", build.level + 1),
             Counter::Stamina => format!(
                 "DODGE {}{}",
@@ -570,7 +580,10 @@ fn update(
     }
     if let Some(icons) = icons {
         for mut image in &mut weapons {
-            image.image = icons.0[3 + arsenal.selected].clone();
+            image.image = icons.item(loadout.weapons[arsenal.selected]);
+        }
+        for (slot, mut image) in &mut hotbar_icons {
+            image.image = stash.hotbar[slot.0].map_or_else(|| icons.0[6].clone(), |item| icons.item(item));
         }
     }
 }
