@@ -218,18 +218,18 @@ mod tests {
     fn full_storage_rejects_equipment_swap_without_losing_item() {
         let mut loadout = Loadout {
             pack: ItemId::Scout,
-            storage: Grid::new(1, 1),
-            weapons: [ItemId::Pistol, ItemId::Smg, ItemId::Shotgun],
+            storage: Grid::new(2, 1),
+            weapons: [ItemId::Smg, ItemId::Smg, ItemId::Shotgun],
             armor: ItemId::Armor,
             shield: ItemId::Shield,
         };
         assert!(loadout.storage.insert(Stack {
-            item: ItemId::Armor,
+            item: ItemId::Pistol,
             count: 1
         }));
         let before = loadout.storage.clone();
-        assert!(!loadout.equip_from_storage(0, EquipmentSlot::Armor));
-        assert_eq!(loadout.armor, ItemId::Armor);
+        assert!(!loadout.equip_from_storage(0, EquipmentSlot::Weapon(0)));
+        assert_eq!(loadout.weapons[0], ItemId::Smg);
         assert_eq!(loadout.storage, before);
     }
 }
