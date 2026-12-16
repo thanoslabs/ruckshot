@@ -62,14 +62,14 @@ fn interact(
     };
     let point = cursor - Vec2::new(window.width(), window.height()) / 2.0;
     view.cursor = Some(point);
-    if view.dragging && mouse.just_released(MouseButton::Left) {
-        if let (Some(index), Some(slot)) = (view.selected, equipment_slot_at(point)) {
-            if loadout.equip_from_storage(index, slot) {
-                view.selected = None;
-                view.dragging = false;
-                return;
-            }
-        }
+    if view.dragging
+        && mouse.just_released(MouseButton::Left)
+        && let (Some(index), Some(slot)) = (view.selected, equipment_slot_at(point))
+        && loadout.equip_from_storage(index, slot)
+    {
+        view.selected = None;
+        view.dragging = false;
+        return;
     }
     let x = ((point.x - LEFT) / CELL).floor();
     let y = ((point.y - TOP) / CELL).floor();
