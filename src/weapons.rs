@@ -118,6 +118,15 @@ pub fn ammo_type(index: usize) -> crate::items::ItemId {
     }
 }
 
+pub fn item_index(item: crate::items::ItemId) -> Option<usize> {
+    match item {
+        crate::items::ItemId::Pistol => Some(0),
+        crate::items::ItemId::Smg => Some(1),
+        crate::items::ItemId::Shotgun => Some(2),
+        _ => None,
+    }
+}
+
 fn fire(
     mut commands: Commands,
     time: Res<Time<Fixed>>,
@@ -135,34 +144,40 @@ fn fire(
         arsenal.selected = index;
         arsenal.reload = 0.0;
     }
-    let i = arsenal.selected;
+    let slot = arsenal.selected;
+    let Some(i) = loadout.weapons.get(slot).copied().and_then(item_index) else {
+        arsenal.reload = 0.0;
+        input.reload = false;
+        return;
+    };
     let weapon = WEAPONS[i];
+    arsenal.magazines[slot] = arsenal.magazines[slot].min(weapon.capacity);
     let ammo = ammo_type(i);
     if arsenal.reload > 0.0 {
         arsenal.reload = (arsenal.reload - dt).max(0.0);
         if arsenal.reload == 0.0 {
             let rounds = loadout
                 .storage
-                .consume(ammo, weapon.capacity - arsenal.magazines[i]);
-            arsenal.magazines[i] += rounds;
+                .consume(ammo, weapon.capacity - arsenal.magazines[slot]);
+            arsenal.magazines[slot] += rounds;
         }
         input.reload = false;
         return;
     }
-    if (std::mem::take(&mut input.reload) || (input.fire && arsenal.magazines[i] == 0))
-        && arsenal.magazines[i] < weapon.capacity
+    if (std::mem::take(&mut input.reload) || (input.fire && arsenal.magazines[slot] == 0))
+        && arsenal.magazines[slot] < weapon.capacity
         && loadout.storage.count(ammo) > 0
     {
         arsenal.reload = weapon.reload / build.reload_factor();
         return;
     }
-    if !input.fire || arsenal.cooldown > 0.0 || arsenal.magazines[i] == 0 {
+    if !input.fire || arsenal.cooldown > 0.0 || arsenal.magazines[slot] == 0 {
         return;
     }
     let Some((source, player)) = players.iter().next() else {
         return;
     };
-    arsenal.magazines[i] -= 1;
+    arsenal.magazines[slot] -= 1;
     arsenal.cooldown = weapon.interval / build.fire_factor();
     let heading = (player.rotation * Vec3::X).truncate();
     for direction in crate::patterns::fan(heading, weapon.pellets, weapon.spread) {
