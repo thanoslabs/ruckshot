@@ -186,21 +186,21 @@ mod tests {
     fn equipment_swap_preserves_items_and_rejects_invalid_items() {
         let mut loadout = Loadout::default();
         assert!(loadout.storage.insert(Stack {
-            item: ItemId::Armor,
+            item: ItemId::Smg,
             count: 1
         }));
         let index = loadout
             .storage
             .entries()
             .iter()
-            .position(|entry| entry.stack.item == ItemId::Armor)
+            .position(|entry| entry.stack.item == ItemId::Smg)
             .unwrap();
-        let before_total = loadout.storage.grams() + loadout.armor.definition().grams as u64;
-        assert!(loadout.equip_from_storage(index, EquipmentSlot::Armor));
-        assert_eq!(loadout.armor, ItemId::Armor);
-        assert_eq!(loadout.storage.count(ItemId::Armor), 1);
+        let before_total = loadout.storage.grams() + loadout.weapons[0].definition().grams as u64;
+        assert!(loadout.equip_from_storage(index, EquipmentSlot::Weapon(0)));
+        assert_eq!(loadout.weapons[0], ItemId::Smg);
+        assert_eq!(loadout.storage.count(ItemId::Pistol), 1);
         assert_eq!(
-            loadout.storage.grams() + loadout.armor.definition().grams as u64,
+            loadout.storage.grams() + loadout.weapons[0].definition().grams as u64,
             before_total
         );
         let index = loadout

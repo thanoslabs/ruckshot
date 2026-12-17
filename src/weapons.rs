@@ -49,6 +49,7 @@ pub struct Arsenal {
     pub magazines: [u32; 3],
     cooldown: f32,
     pub(crate) reload: f32,
+    pub(crate) reload_total: f32,
 }
 
 impl Default for Arsenal {
@@ -58,6 +59,7 @@ impl Default for Arsenal {
             magazines: [12, 30, 6],
             cooldown: 0.0,
             reload: 0.0,
+            reload_total: 0.0,
         }
     }
 }
@@ -94,7 +96,7 @@ fn sample(
     mut input: ResMut<WeaponInput>,
     view: Res<crate::inventory_ui::InventoryView>,
 ) {
-    if view.open || keys.just_pressed(KeyCode::Tab) {
+    if blocks_weapon_input(view.open, keys.just_pressed(KeyCode::Tab)) {
         *input = WeaponInput::default();
         return;
     }
@@ -108,6 +110,10 @@ fn sample(
             input.select = Some(index);
         }
     }
+}
+
+fn blocks_weapon_input(inventory_open: bool, inventory_toggled: bool) -> bool {
+    inventory_open || inventory_toggled
 }
 
 pub fn ammo_type(index: usize) -> crate::items::ItemId {
@@ -143,6 +149,7 @@ fn fire(
     {
         arsenal.selected = index;
         arsenal.reload = 0.0;
+        arsenal.reload_total = 0.0;
     }
     let slot = arsenal.selected;
     let Some(i) = loadout.weapons.get(slot).copied().and_then(item_index) else {
@@ -160,6 +167,7 @@ fn fire(
                 .storage
                 .consume(ammo, weapon.capacity - arsenal.magazines[slot]);
             arsenal.magazines[slot] += rounds;
+            arsenal.reload_total = 0.0;
         }
         input.reload = false;
         return;
@@ -169,6 +177,7 @@ fn fire(
         && loadout.storage.count(ammo) > 0
     {
         arsenal.reload = weapon.reload / build.reload_factor();
+        arsenal.reload_total = arsenal.reload;
         return;
     }
     if !input.fire || arsenal.cooldown > 0.0 || arsenal.magazines[slot] == 0 {
@@ -200,5 +209,17 @@ fn fire(
             Sprite::from_color(Color::srgb(1.0, 0.85, 0.3), Vec2::new(8.0, 4.0)),
             Transform::from_translation(player.translation + (direction * 18.0).extend(1.0)),
         ));
+    }
+}
+
+#[cfg(test)]
+mod input_tests {
+    use super::*;
+
+    #[test]
+    fn inventory_and_toggle_frames_suppress_weapon_inputs() {
+        assert!(blocks_weapon_input(true, false));
+        assert!(blocks_weapon_input(false, true));
+        assert!(!blocks_weapon_input(false, false));
     }
 }
