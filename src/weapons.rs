@@ -96,7 +96,7 @@ fn sample(
     mut input: ResMut<WeaponInput>,
     view: Res<crate::inventory_ui::InventoryView>,
 ) {
-    if view.open || keys.just_pressed(KeyCode::Tab) {
+    if blocks_weapon_input(view.open, keys.just_pressed(KeyCode::Tab)) {
         *input = WeaponInput::default();
         return;
     }
@@ -110,6 +110,10 @@ fn sample(
             input.select = Some(index);
         }
     }
+}
+
+fn blocks_weapon_input(inventory_open: bool, inventory_toggled: bool) -> bool {
+    inventory_open || inventory_toggled
 }
 
 pub fn ammo_type(index: usize) -> crate::items::ItemId {
@@ -205,5 +209,17 @@ fn fire(
             Sprite::from_color(Color::srgb(1.0, 0.85, 0.3), Vec2::new(8.0, 4.0)),
             Transform::from_translation(player.translation + (direction * 18.0).extend(1.0)),
         ));
+    }
+}
+
+#[cfg(test)]
+mod input_tests {
+    use super::*;
+
+    #[test]
+    fn inventory_and_toggle_frames_suppress_weapon_inputs() {
+        assert!(blocks_weapon_input(true, false));
+        assert!(blocks_weapon_input(false, true));
+        assert!(!blocks_weapon_input(false, false));
     }
 }
