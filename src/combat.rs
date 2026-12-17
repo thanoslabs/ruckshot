@@ -3,7 +3,7 @@ use std::collections::HashMap;
 
 use crate::{
     GameState,
-    controls::{Dodge, Player},
+    controls::{CombatFeedback, Dodge, GameplaySimulation, Knockback, Player},
     weapons::Projectile,
 };
 
@@ -155,6 +155,7 @@ impl Plugin for CombatPlugin {
             FixedUpdate,
             (projectiles, melee, tick_status, recharge, remove_destroyed)
                 .chain()
+                .in_set(GameplaySimulation)
                 .run_if(in_state(GameState::Playing)),
         );
     }
@@ -195,6 +196,7 @@ type Targets<'w, 's> = Query<
         Option<&'static Player>,
         Option<&'static Dodge>,
         Option<&'static mut StatusEffects>,
+        Option<&'static mut Knockback>,
     ),
     Without<Projectile>,
 >;
@@ -206,9 +208,10 @@ fn projectiles(
     mut targets: Targets,
     mut hits: EventWriter<HitResolved>,
     world: Res<crate::world_view::ActiveRegion>,
+    mut feedback: ResMut<CombatFeedback>,
 ) {
     let mut grid: HashMap<IVec2, Vec<Entity>> = HashMap::new();
-    for (entity, transform, _, _, _, _, _) in &targets {
+    for (entity, transform, _, _, _, _, _, _) in &targets {
         grid.entry(cell(transform.translation.truncate()))
             .or_default()
             .push(entity);
@@ -224,12 +227,13 @@ fn projectiles(
             for y in min.y..=max.y {
                 if let Some(entities) = grid.get(&IVec2::new(x, y)) {
                     for &target in entities {
-                        let Ok((_, pose, health, _, player, dodge, _)) = targets.get(target) else {
+                        let Ok((_, pose, health, _, player, dodge, _, _)) = targets.get(target)
+                        else {
                             continue;
                         };
                         if health.0 <= 0.0
                             || player.is_some() != bullet.hostile
-                            || dodge.is_some_and(|d| d.remaining > 0.0)
+                            || dodge.is_some_and(Dodge::is_invulnerable)
                         {
                             continue;
                         }
@@ -249,9 +253,17 @@ fn projectiles(
             continue;
         }
         if let Some((target, _)) = nearest {
-            if let Ok((_, _, mut health, mut defense, _, _, status)) = targets.get_mut(target) {
+            if let Ok((_, _, mut health, mut defense, player, _, status, knockback)) =
+                targets.get_mut(target)
+            {
                 let had_shield = defense.shield > 0.0;
                 resolve_damage(&mut health, &mut defense, bullet.damage);
+                if player.is_some() {
+                    if let Some(mut knockback) = knockback {
+                        knockback.apply(bullet.velocity, 420.0);
+                    }
+                    feedback.player_hit();
+                }
                 hits.write(HitResolved {
                     target,
                     damage: bullet.damage,

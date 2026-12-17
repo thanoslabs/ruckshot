@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 use crate::{
-    controls::Player,
+    controls::{CombatFeedback, Player},
     world::{Region, SIDE, TILE_SIZE, Tile, neighbors},
 };
 
@@ -282,14 +282,14 @@ fn render(
 fn follow(
     players: Query<&Transform, (With<Player>, Without<Camera2d>)>,
     mut cameras: Query<&mut Transform, (With<Camera2d>, Without<Player>)>,
+    feedback: Res<CombatFeedback>,
 ) {
     let Some(player) = players.iter().next() else {
         return;
     };
     for mut camera in &mut cameras {
-        if camera.translation.truncate() != player.translation.truncate() {
-            camera.translation.x = player.translation.x;
-            camera.translation.y = player.translation.y;
-        }
+        let target = player.translation.truncate() + feedback.camera_offset();
+        camera.translation.x = target.x;
+        camera.translation.y = target.y;
     }
 }

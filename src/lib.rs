@@ -23,7 +23,7 @@ mod stash_ui;
 mod weapons;
 pub mod world;
 mod world_view;
-use controls::{ControlsPlugin, Dodge, Player};
+use controls::{ControlsPlugin, Dodge, Knockback, Player};
 
 #[derive(States, Default, Debug, Clone, Copy, Eq, PartialEq, Hash)]
 pub enum GameState {
@@ -82,7 +82,9 @@ impl Plugin for FoundationPlugin {
             .add_systems(Update, (state_controls, settings::input))
             .add_systems(
                 Update,
-                expedition::elapsed.run_if(in_state(GameState::Playing)),
+                expedition::elapsed
+                    .run_if(in_state(GameState::Playing))
+                    .run_if(controls::simulation_active),
             )
             .add_systems(Update, seed::edit_seed.run_if(in_state(GameState::Menu)));
     }
@@ -101,6 +103,7 @@ fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
         .spawn((
             Player,
             Dodge::default(),
+            Knockback::default(),
             combat::Health(100.0),
             combat::Defense::starter(),
             Sprite::from_color(Color::NONE, Vec2::splat(24.0)),

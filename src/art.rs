@@ -7,7 +7,7 @@ use bevy::{
 
 use crate::{
     GameState,
-    controls::{Dodge, Player, PlayerCommand},
+    controls::{CombatFeedback, Dodge, Player, PlayerCommand},
     world::Tile,
 };
 
@@ -181,6 +181,7 @@ pub fn animate_player(
     time: Res<Time>,
     state: Res<State<GameState>>,
     input: Res<PlayerCommand>,
+    feedback: Res<CombatFeedback>,
     player: BodyPlayer,
     mut bodies: Query<(&mut Transform, &mut Sprite), With<PlayerBody>>,
 ) {
@@ -209,7 +210,9 @@ pub fn animate_player(
         };
         sprite.image = art.player[index].clone();
         sprite.flip_x = facing.x < 0.0;
-        sprite.color = if dodge.remaining > 0.0 {
+        sprite.color = if feedback.hit_flash_active() {
+            Color::srgb(2.5, 0.45, 0.45)
+        } else if dodge.is_invulnerable() {
             if ((time.elapsed_secs() * 30.0) as u32).is_multiple_of(2) {
                 Color::srgb(2.5, 2.5, 2.5)
             } else {
