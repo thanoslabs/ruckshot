@@ -3,7 +3,7 @@ use bevy::prelude::*;
 use crate::{
     GameState,
     combat::{Damage, DamageKind, modified_value},
-    controls::Player,
+    controls::{GameplaySimulation, Player},
 };
 
 #[derive(Clone, Copy)]
@@ -86,7 +86,11 @@ impl Plugin for WeaponsPlugin {
         app.init_resource::<Arsenal>()
             .init_resource::<WeaponInput>()
             .add_systems(PreUpdate, sample.run_if(in_state(GameState::Playing)))
-            .add_systems(FixedUpdate, fire.run_if(in_state(GameState::Playing)));
+            .add_systems(
+                FixedUpdate,
+                fire.in_set(GameplaySimulation)
+                    .run_if(in_state(GameState::Playing)),
+            );
     }
 }
 

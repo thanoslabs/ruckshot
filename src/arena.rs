@@ -5,7 +5,7 @@ use crate::{
     combat::{
         Damage, DamageKind, Defense, Destructible, Enemy, Health, StatusEffects, resolve_damage,
     },
-    controls::{Dodge, Player},
+    controls::{CombatFeedback, Dodge, GameplaySimulation, Knockback, Player},
     weapons::{Arsenal, Projectile},
 };
 
@@ -38,7 +38,8 @@ impl Plugin for ArenaPlugin {
                 Update,
                 (restart, transition, open_crate, use_medkit)
                     .chain()
-                    .run_if(in_state(GameState::Playing)),
+                    .run_if(in_state(GameState::Playing))
+                    .run_if(crate::controls::simulation_active),
             )
             .add_systems(OnExit(GameState::Victory), finish_round)
             .add_systems(OnExit(GameState::Defeat), finish_round)
@@ -46,6 +47,7 @@ impl Plugin for ArenaPlugin {
                 FixedUpdate,
                 (enemy_ai, cleanup, crate::extraction::tick)
                     .chain()
+                    .in_set(GameplaySimulation)
                     .run_if(in_state(GameState::Playing)),
             );
     }
@@ -72,6 +74,7 @@ type ResetPlayer<'w, 's> = Query<
         &'static mut Health,
         &'static mut Dodge,
         &'static mut Defense,
+        &'static mut Knockback,
     ),
     With<Player>,
 >;
@@ -99,11 +102,12 @@ fn restart(
     for entity in &old {
         commands.entity(entity).despawn();
     }
-    for (mut pose, mut health, mut dodge, mut defense) in &mut player {
+    for (mut pose, mut health, mut dodge, mut defense, mut knockback) in &mut player {
         *pose = Transform::default();
         health.0 = 100.0;
         *defense = Defense::starter();
         *dodge = Dodge::default();
+        *knockback = Knockback::default();
     }
     spawn_region(&mut commands, &world, false);
     *arsenal = Arsenal::default();
@@ -202,6 +206,7 @@ type PlayerTarget<'w, 's> = Query<
         &'static mut Health,
         &'static Dodge,
         &'static mut Defense,
+        &'static mut Knockback,
     ),
     (With<Player>, Without<Enemy>),
 >;
@@ -218,19 +223,26 @@ type EnemyActors<'w, 's> = Query<
     (With<Enemy>, Without<Player>),
 >;
 
+type EnemyAiResources<'w> = (
+    Res<'w, Time<Fixed>>,
+    Res<'w, Round>,
+    Res<'w, crate::world_view::ActiveRegion>,
+    Res<'w, crate::world_view::Navigation>,
+    ResMut<'w, CombatFeedback>,
+);
+
 fn enemy_ai(
     mut commands: Commands,
-    time: Res<Time<Fixed>>,
-    round: Res<Round>,
+    (time, round, world, navigation, mut feedback): EnemyAiResources,
     mut player: PlayerTarget,
     mut enemies: EnemyActors,
-    world: Res<crate::world_view::ActiveRegion>,
-    navigation: Res<crate::world_view::Navigation>,
 ) {
     if !round.started || round.finished {
         return;
     }
-    let Some((player_pose, mut health, dodge, mut defense)) = player.iter_mut().next() else {
+    let Some((player_pose, mut health, dodge, mut defense, mut knockback)) =
+        player.iter_mut().next()
+    else {
         return;
     };
     let dt = time.delta_secs();
@@ -277,7 +289,7 @@ fn enemy_ai(
             _ => 1.6,
         };
         if foe.kind == 0 {
-            if !blocked && delta.length() < 30.0 && dodge.remaining <= 0.0 {
+            if !blocked && delta.length() < 30.0 && !dodge.is_invulnerable() {
                 resolve_damage(
                     &mut health,
                     &mut defense,
@@ -288,6 +300,8 @@ fn enemy_ai(
                         penetration: 0.0,
                     },
                 );
+                knockback.apply(direction, 340.0);
+                feedback.player_hit();
             }
             continue;
         }
