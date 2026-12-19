@@ -87,7 +87,6 @@ pub fn restore(
 pub fn input(
     keys: Res<ButtonInput<KeyCode>>,
     mut settings: ResMut<GameSettings>,
-    mut ui_scale: ResMut<UiScale>,
     mut cameras: Query<&mut Projection, With<Camera2d>>,
 ) {
     let mut changed = false;
@@ -112,7 +111,6 @@ pub fn input(
         changed = true;
     }
     if changed {
-        ui_scale.0 = settings.ui_scale;
         for mut projection in &mut cameras {
             if let Projection::Orthographic(orthographic) = &mut *projection {
                 orthographic.scale = settings.zoom;

@@ -99,8 +99,12 @@ fn sample(
     mouse: Option<Res<ButtonInput<MouseButton>>>,
     mut input: ResMut<WeaponInput>,
     view: Res<crate::inventory_ui::InventoryView>,
+    build: Res<crate::augments::RunBuild>,
+    extraction: Res<crate::extraction::Extraction>,
 ) {
-    if blocks_weapon_input(view.open, keys.just_pressed(KeyCode::Tab)) {
+    if (!build.choices.is_empty() && extraction.active.is_none())
+        || blocks_weapon_input(view.open, keys.just_pressed(KeyCode::Tab))
+    {
         *input = WeaponInput::default();
         return;
     }

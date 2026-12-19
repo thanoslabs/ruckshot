@@ -28,8 +28,19 @@ pub struct PlayerArmor;
 
 #[derive(Resource)]
 pub struct PixelArt {
-    pub player: [Handle<Image>; 5],
-    terrain: [Handle<Image>; 5],
+    pub player: [Handle<Image>; 9],
+    pub guns: [Handle<Image>; 3],
+    pub pack: Handle<Image>,
+    pub vest: Handle<Image>,
+    pub shadow: Handle<Image>,
+    terrain: [Handle<Image>; 14],
+    pub foes: [Handle<Image>; 5],
+    pub cover: Handle<Image>,
+    pub cache: Handle<Image>,
+    pub drop_icon: Handle<Image>,
+    pub pad: Handle<Image>,
+    pub zone: Handle<Image>,
+    pub shot: Handle<Image>,
     wall_face: Handle<Image>,
 }
 
@@ -56,14 +67,18 @@ pub(crate) fn image(data: Vec<u8>, repeat: bool) -> Image {
 
 impl PixelArt {
     pub fn new(images: &mut Assets<Image>) -> Self {
-        let frames: [&[u8]; 5] = [
+        let frames: [&[u8]; 9] = [
             include_bytes!("../assets/player/civvie.png"),
             include_bytes!("../assets/player/walk1.png"),
             include_bytes!("../assets/player/walk2.png"),
             include_bytes!("../assets/player/side.png"),
+            include_bytes!("../assets/player/side1.png"),
+            include_bytes!("../assets/player/side2.png"),
             include_bytes!("../assets/player/rear.png"),
+            include_bytes!("../assets/player/rear1.png"),
+            include_bytes!("../assets/player/rear2.png"),
         ];
-        let player = frames.map(|bytes| {
+        let mut load = |bytes: &[u8]| {
             images.add(
                 Image::from_buffer(
                     bytes,
@@ -73,49 +88,55 @@ impl PixelArt {
                     ImageSampler::Descriptor(ImageSamplerDescriptor::nearest()),
                     RenderAssetUsages::default(),
                 )
-                .expect("embedded Civvie PNG must decode"),
+                .expect("embedded sprite must decode"),
             )
-        });
-        let terrain = std::array::from_fn(|kind| {
-            let mut data = Vec::new();
-            for y in 0..16 {
-                for x in 0..16 {
-                    let noise = ((x * 37 + y * 71 + x * y * 13) % 11) as i16 - 5;
-                    let base: [i16; 3] = match kind {
-                        0 => [51, 60, 48],
-                        1 => [76, 78, 73],
-                        2 if x == 0 || y == 0 => [48, 53, 57],
-                        2 => [75, 83, 87],
-                        3 if y == 0 || x == 0 => [91, 97, 91],
-                        3 if y == 1 => [168, 173, 158],
-                        3 => [130, 138, 126],
-                        4 if x % 4 == 0 => [65, 56, 39],
-                        _ => [128, 105, 63],
-                    };
-                    data.extend(base.map(|v| (v + noise).clamp(0, 255) as u8));
-                    data.push(255);
-                }
-            }
-            images.add(image(data, true))
-        });
-        let mut face = Vec::new();
-        for y in 0..16 {
-            for x in 0..16 {
-                let color = if y == 0 {
-                    [164, 169, 154, 255]
-                } else if y == 15 || y % 5 == 0 || (x + (y / 5) * 4) % 8 == 0 {
-                    [53, 61, 60, 255]
-                } else {
-                    [91, 102, 99, 255]
-                };
-                face.extend(color);
-            }
+        };
+        let player = frames.map(&mut load);
+        macro_rules! field {
+            ($name:literal) => {
+                load(include_bytes!(concat!("../assets/field/", $name, ".png")))
+            };
         }
-        let wall_face = images.add(image(face, true));
         Self {
             player,
-            terrain,
-            wall_face,
+            guns: [
+                load(include_bytes!("../assets/player/pistol.png")),
+                load(include_bytes!("../assets/player/smg.png")),
+                load(include_bytes!("../assets/player/shotgun.png")),
+            ],
+            pack: load(include_bytes!("../assets/player/pack.png")),
+            vest: load(include_bytes!("../assets/player/vest.png")),
+            shadow: load(include_bytes!("../assets/player/shadow.png")),
+            terrain: [
+                field!("ground0"),
+                field!("ground1"),
+                field!("ground2"),
+                field!("ground3"),
+                field!("road0"),
+                field!("road1"),
+                field!("road2"),
+                field!("road3"),
+                field!("floor0"),
+                field!("floor1"),
+                field!("floor2"),
+                field!("floor3"),
+                field!("cap"),
+                field!("door"),
+            ],
+            wall_face: field!("face"),
+            foes: [
+                field!("raider"),
+                field!("crawler"),
+                field!("spire"),
+                field!("warden"),
+                field!("oracle"),
+            ],
+            cover: field!("cover"),
+            cache: field!("cache"),
+            drop_icon: field!("drop"),
+            pad: field!("pad"),
+            zone: field!("zone"),
+            shot: field!("shot"),
         }
     }
 
@@ -132,13 +153,13 @@ impl PixelArt {
         }
     }
 
-    pub fn terrain_sprite(&self, tile: Tile, size: Vec2) -> Sprite {
+    pub fn terrain_sprite(&self, tile: Tile, size: Vec2, row: usize) -> Sprite {
         let index = match tile {
-            Tile::Ground => 0,
-            Tile::Road => 1,
-            Tile::Floor => 2,
-            Tile::Wall => 3,
-            Tile::Door => 4,
+            Tile::Ground => row % 4,
+            Tile::Road => 4 + row % 4,
+            Tile::Floor => 8 + row % 4,
+            Tile::Wall => 12,
+            Tile::Door => 13,
         };
         Sprite {
             image: self.terrain[index].clone(),
@@ -176,11 +197,55 @@ type ArmorPlayer<'w, 's> = Query<
     (With<Player>, Without<PlayerArmor>),
 >;
 
+#[derive(bevy::ecs::system::SystemParam)]
+pub struct PlayerMotion<'w> {
+    time: Res<'w, Time>,
+    state: Res<'w, State<GameState>>,
+    input: Res<'w, PlayerCommand>,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum View {
+    Front,
+    Side,
+    Rear,
+}
+struct Pose {
+    view: View,
+    left: bool,
+    step: usize,
+    bob: f32,
+}
+impl PlayerMotion<'_> {
+    fn pose(&self, transform: &Transform) -> Pose {
+        let moving = *self.state.get() == GameState::Playing && self.input.movement != Vec2::ZERO;
+        let facing = if moving {
+            self.input.movement
+        } else {
+            (transform.rotation * Vec3::X).truncate()
+        };
+        let view = if facing.y > facing.x.abs() {
+            View::Rear
+        } else if facing.x.abs() > facing.y.abs() {
+            View::Side
+        } else {
+            View::Front
+        };
+        let step = if moving {
+            [1, 0, 2, 0][(self.time.elapsed_secs() * 14.) as usize % 4]
+        } else {
+            0
+        };
+        Pose {
+            view,
+            left: facing.x < 0.,
+            step,
+            bob: if moving && step == 0 { 1.5 } else { 0. },
+        }
+    }
+}
 pub fn animate_player(
     art: Option<Res<PixelArt>>,
-    time: Res<Time>,
-    state: Res<State<GameState>>,
-    input: Res<PlayerCommand>,
+    motion: PlayerMotion,
     feedback: Res<CombatFeedback>,
     player: BodyPlayer,
     mut bodies: Query<(&mut Transform, &mut Sprite), With<PlayerBody>>,
@@ -189,31 +254,16 @@ pub fn animate_player(
     let Some((pose, dodge)) = player.iter().next() else {
         return;
     };
-    let moving = *state.get() == GameState::Playing && input.movement != Vec2::ZERO;
-    let frame = if moving {
-        1 + (time.elapsed_secs() * 8.0) as usize % 2
-    } else {
-        0
-    };
+    let frame = motion.pose(pose);
     for (mut body, mut sprite) in &mut bodies {
         body.rotation = pose.rotation.inverse();
-        let bob = if moving && frame == 1 { 1.0 } else { 0.0 };
-        body.translation = pose.rotation.inverse() * Vec3::new(0.0, 5.0 + bob, 0.1);
-        let aim = (pose.rotation * Vec3::X).truncate();
-        let facing = if moving { input.movement } else { aim };
-        let index = if facing.y > facing.x.abs() {
-            4
-        } else if facing.x.abs() > facing.y.abs() {
-            3
-        } else {
-            frame
-        };
-        sprite.image = art.player[index].clone();
-        sprite.flip_x = facing.x < 0.0;
+        body.translation = pose.rotation.inverse() * Vec3::new(0.0, 5.0 + frame.bob, 0.1);
+        sprite.image = art.player[frame.view as usize * 3 + frame.step].clone();
+        sprite.flip_x = frame.left;
         sprite.color = if feedback.hit_flash_active() {
             Color::srgb(2.5, 0.45, 0.45)
         } else if dodge.is_invulnerable() {
-            if ((time.elapsed_secs() * 30.0) as u32).is_multiple_of(2) {
+            if ((motion.time.elapsed_secs() * 30.0) as u32).is_multiple_of(2) {
                 Color::srgb(2.5, 2.5, 2.5)
             } else {
                 Color::WHITE
@@ -225,6 +275,7 @@ pub fn animate_player(
 }
 
 pub fn equipment_visuals(
+    motion: PlayerMotion,
     loadout: Res<crate::equipment::Loadout>,
     player: PackPlayer,
     mut packs: PackSprites,
@@ -233,6 +284,7 @@ pub fn equipment_visuals(
     let Some(pose) = player.iter().next() else {
         return;
     };
+    let frame = motion.pose(pose);
     let inverse = pose.rotation.inverse();
     for (mut transform, mut sprite) in &mut packs {
         let size = match loadout.pack {
@@ -242,11 +294,16 @@ pub fn equipment_visuals(
         };
         sprite.custom_size = Some(Vec2::new(size, 12.0));
         transform.rotation = inverse;
-        transform.translation = inverse * Vec3::new(-6.0, 0.0, 0.05);
+        let (x, z) = match frame.view {
+            View::Rear => (0., 0.25),
+            View::Side => (if frame.left { 9. } else { -9. }, 0.05),
+            View::Front => (0., 0.05),
+        };
+        transform.translation = inverse * Vec3::new(x, -4.0 + frame.bob, z);
     }
     for mut transform in &mut shadows {
         transform.rotation = inverse;
-        transform.translation = inverse * Vec3::new(0.0, -10.0, -0.1);
+        transform.translation = inverse * Vec3::new(0.0, -12.0, -0.1);
     }
 }
 
@@ -262,11 +319,11 @@ pub fn sort_player(mut player: Query<&mut Transform, With<Player>>) {
 
 pub fn weapon_visuals(
     arsenal: Res<crate::weapons::Arsenal>,
-    icons: Option<Res<crate::hud::Icons>>,
+    art: Option<Res<PixelArt>>,
     player: Query<&Transform, (With<Player>, Without<PlayerWeapon>)>,
     mut weapons: Query<(&mut Sprite, &mut Transform), With<PlayerWeapon>>,
 ) {
-    let Some(icons) = icons else { return };
+    let Some(art) = art else { return };
     let Some(player) = player.iter().next() else {
         return;
     };
@@ -276,13 +333,7 @@ pub fn weapon_visuals(
         _ => 20.0,
     };
     for (mut sprite, mut pose) in &mut weapons {
-        sprite.image = icons.item(
-            [
-                crate::items::ItemId::Pistol,
-                crate::items::ItemId::Smg,
-                crate::items::ItemId::Shotgun,
-            ][arsenal.selected],
-        );
+        sprite.image = art.guns[arsenal.selected].clone();
         sprite.custom_size = Some(Vec2::new(length, length));
         sprite.color = Color::WHITE;
         sprite.flip_y = (player.rotation * Vec3::X).x < 0.0;
@@ -291,17 +342,19 @@ pub fn weapon_visuals(
 }
 
 pub fn armor_visuals(
+    motion: PlayerMotion,
     player: ArmorPlayer,
     mut armor: Query<(&mut Transform, &mut Sprite), With<PlayerArmor>>,
 ) {
     let Some((pose, defense)) = player.iter().next() else {
         return;
     };
+    let frame = motion.pose(pose);
     for (mut transform, mut sprite) in &mut armor {
         transform.rotation = pose.rotation.inverse();
-        transform.translation = pose.rotation.inverse() * Vec3::new(0.0, -2.0, 0.2);
-        sprite.color = if defense.integrity > 0.0 {
-            Color::srgba(0.26, 0.32, 0.24, 0.85)
+        transform.translation = pose.rotation.inverse() * Vec3::new(0.0, -5.5 + frame.bob, 0.2);
+        sprite.color = if defense.integrity > 0.0 && frame.view == View::Front {
+            Color::WHITE
         } else {
             Color::NONE
         };

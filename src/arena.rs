@@ -31,15 +31,56 @@ pub(crate) struct Round {
 
 pub struct ArenaPlugin;
 
+type NewVisuals<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static mut Sprite,
+        Option<&'static Foe>,
+        Has<Destructible>,
+        Has<LootCrate>,
+        Has<AmmoDrop>,
+        Option<&'static Projectile>,
+    ),
+    Added<Sprite>,
+>;
+
+// Reuse the simulation's sprite dimensions, including after a region restore.
+fn dress_actors(art: Option<Res<crate::art::PixelArt>>, mut actors: NewVisuals) {
+    let Some(art) = art else { return };
+    for (mut sprite, foe, cover, cache, drop, projectile) in &mut actors {
+        let texture = if let Some(foe) = foe {
+            &art.foes[foe.kind]
+        } else if cover {
+            &art.cover
+        } else if cache {
+            &art.cache
+        } else if drop {
+            &art.drop_icon
+        } else if projectile.is_some_and(|p| p.hostile) {
+            &art.shot
+        } else {
+            continue;
+        };
+        sprite.image = texture.clone();
+        sprite.color = Color::WHITE;
+    }
+}
+
 impl Plugin for ArenaPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Round>()
+            .add_systems(
+                PostUpdate,
+                dress_actors.before(TransformSystem::TransformPropagate),
+            )
             .add_systems(
                 Update,
                 (restart, transition, open_crate, use_medkit)
                     .chain()
                     .run_if(in_state(GameState::Playing))
-                    .run_if(crate::controls::simulation_active),
+                    .run_if(crate::controls::simulation_active)
+                    .run_if(crate::ui::not_picking),
             )
             .add_systems(OnExit(GameState::Victory), finish_round)
             .add_systems(OnExit(GameState::Defeat), finish_round)
@@ -367,7 +408,7 @@ fn open_crate(
     }
 }
 
-fn use_medkit(
+pub(crate) fn use_medkit(
     keys: Res<ButtonInput<KeyCode>>,
     inventory: Res<crate::inventory_ui::InventoryView>,
     mut loadout: ResMut<crate::equipment::Loadout>,
@@ -375,7 +416,7 @@ fn use_medkit(
     mut player: Query<&mut Health, With<Player>>,
     build: Res<crate::augments::RunBuild>,
 ) {
-    if consumable_input_blocked(inventory.open) {
+    if consumable_input_blocked(inventory.open) || keys.just_pressed(KeyCode::Tab) {
         return;
     }
     let selected_slot = [

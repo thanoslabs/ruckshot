@@ -56,6 +56,9 @@ fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
 fn follow_cursor(
     state: Res<State<GameState>>,
     inventory: Res<InventoryView>,
+    scale: Res<bevy::ui::UiScale>,
+    build: Res<crate::augments::RunBuild>,
+    extraction: Res<crate::extraction::Extraction>,
     mut windows: Query<&mut Window, With<PrimaryWindow>>,
     mut crosshairs: Query<(&mut Node, &mut Visibility), With<Crosshair>>,
 ) {
@@ -65,6 +68,7 @@ fn follow_cursor(
     let cursor = window.cursor_position();
     let active = *state.get() == GameState::Playing
         && !inventory.open
+        && (build.choices.is_empty() || extraction.active.is_some())
         && window.focused
         && cursor.is_some()
         && !crosshairs.is_empty();
@@ -76,8 +80,8 @@ fn follow_cursor(
             Visibility::Hidden
         };
         if let Some(position) = cursor {
-            node.left = Val::Px(position.x - 12.0);
-            node.top = Val::Px(position.y - 12.0);
+            node.left = Val::Px(position.x / scale.0 - 12.0);
+            node.top = Val::Px(position.y / scale.0 - 12.0);
         }
     }
 }
