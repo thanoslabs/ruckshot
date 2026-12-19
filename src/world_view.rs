@@ -159,14 +159,25 @@ fn render(
     for position in [Vec2::splat(16.0), region.exit_position()] {
         commands.spawn((
             RegionVisual,
-            Sprite::from_color(Color::srgb(0.85, 0.7, 0.25), Vec2::splat(48.0)),
+            if let Some(art) = &art {
+                Sprite {
+                    image: art.pad.clone(),
+                    custom_size: Some(Vec2::splat(48.0)),
+                    ..default()
+                }
+            } else {
+                Sprite::from_color(Color::srgb(0.85, 0.7, 0.25), Vec2::splat(48.0))
+            },
             Transform::from_translation(position.extend(-3.0)),
         ));
     }
     for (position, color) in crate::extraction::zones() {
         commands.spawn((
             RegionVisual,
-            Sprite::from_color(color, Vec2::splat(96.0)),
+            Sprite {
+                image: art.as_ref().map(|a| a.zone.clone()).unwrap_or_default(),
+                ..Sprite::from_color(color, Vec2::splat(96.0))
+            },
             Transform::from_translation(position.extend(-3.0)),
         ));
     }
@@ -192,7 +203,7 @@ fn render(
                 commands.spawn((
                     RegionVisual,
                     Sprite::from_color(
-                        Color::srgba(0.0, 0.0, 0.0, 0.25),
+                        Color::srgba(0.025, 0.01, 0.08, 0.42),
                         Vec2::new(TILE_SIZE, 6.0),
                     ),
                     Transform::from_translation(
@@ -226,7 +237,7 @@ fn render(
                     if exposed {
                         commands.spawn((
                             RegionVisual,
-                            Sprite::from_color(Color::srgb(0.43, 0.47, 0.42), size),
+                            Sprite::from_color(Color::srgb(0.17, 0.16, 0.23), size),
                             Transform::from_translation((center + offset).extend(z)),
                         ));
                     }
@@ -253,7 +264,7 @@ fn render(
             };
             let size = Vec2::new((x - start) as f32 * TILE_SIZE, TILE_SIZE);
             let mut sprite = if let Some(art) = &art {
-                art.terrain_sprite(tile, size)
+                art.terrain_sprite(tile, size, y)
             } else {
                 Sprite::from_color(color, size)
             };

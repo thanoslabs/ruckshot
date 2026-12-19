@@ -23,6 +23,7 @@ pub struct Extraction {
     pub remaining: f32,
     pub active: Option<usize>,
     pub contested: bool,
+    pub locked: bool,
 }
 
 pub fn tick(
@@ -39,6 +40,7 @@ pub fn tick(
         return;
     }
     let position = pose.translation.truncate();
+    extraction.locked = false;
     let zone = zones()
         .iter()
         .position(|(center, _)| position.distance(*center) <= RADIUS);
@@ -48,6 +50,7 @@ pub fn tick(
     };
     if index == 2 && enemies.iter().any(|(_, hp)| hp.0 > 0.0) {
         *extraction = Extraction::default();
+        extraction.locked = true;
         return;
     }
     if extraction.active != Some(index) {

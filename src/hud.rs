@@ -1,8 +1,8 @@
+use crate::ui::*;
 use bevy::prelude::*;
 
 use crate::{
     GameState,
-    augments::RunBuild,
     combat::{Defense, Health},
     controls::Player,
     equipment::Loadout,
@@ -12,10 +12,6 @@ use crate::{
 
 pub struct HudPlugin;
 
-type ResponsivePanels<'w, 's> =
-    Query<'w, 's, &'static mut Node, (With<HudPanel>, Without<HudBottomRow>, Without<HudHotbar>)>;
-type ResponsiveHotbars<'w, 's> =
-    Query<'w, 's, &'static mut Node, (With<HudHotbar>, Without<HudBottomRow>, Without<HudPanel>)>;
 type HotbarImages<'w, 's> = Query<
     'w,
     's,
@@ -25,15 +21,6 @@ type HotbarImages<'w, 's> = Query<
 
 #[derive(Component)]
 struct HudRoot;
-
-#[derive(Component)]
-struct HudBottomRow;
-
-#[derive(Component)]
-struct HudPanel;
-
-#[derive(Component)]
-struct HudHotbar;
 
 #[derive(Component, Clone, Copy)]
 enum Meter {
@@ -48,6 +35,7 @@ enum Meter {
 #[derive(Component, Clone, Copy)]
 enum Counter {
     Ammo,
+    Reserve,
     Weight,
     Level,
     Region,
@@ -260,7 +248,7 @@ const MASKS: [[&str; 10]; 14] = [
 ];
 
 fn icon_data(index: usize) -> Vec<u8> {
-    let colors = [
+    let colors: [[u8; 3]; 14] = [
         [211, 99, 91],
         [111, 180, 211],
         [185, 169, 124],
@@ -286,6 +274,31 @@ fn icon_data(index: usize) -> Vec<u8> {
             }
         }
     }
+    // Use broad edge shadows so the icons remain legible at 1x.
+    for y in 1..15 {
+        for x in 0..16 {
+            let offset = (y * 16 + x) * 4;
+            if data[offset + 3] == 0 {
+                continue;
+            }
+            let top = data[offset + 3 - 64] == 0;
+            let bottom = data[offset + 3 + 64] == 0;
+            let color = if matches!(index, 8 | 9) && y >= 10 {
+                [255, 202, 72]
+            } else if matches!(index, 7 | 12 | 13) && y == 9 {
+                [74, 54, 53]
+            } else if matches!(index, 7 | 12 | 13) && (7..9).contains(&x) && (8..11).contains(&y) {
+                [255, 218, 115]
+            } else if top {
+                colors[index].map(|v| v.saturating_add(44))
+            } else if bottom {
+                colors[index].map(|v| v.saturating_sub(54))
+            } else {
+                continue;
+            };
+            data[offset..offset + 3].copy_from_slice(&color);
+        }
+    }
     if index == 6 {
         for y in 8..12 {
             for x in 5..11 {
@@ -301,286 +314,172 @@ fn icon_data(index: usize) -> Vec<u8> {
 
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup)
-            .add_systems(Update, (update, responsive_layout));
+        app.add_systems(Startup, setup.after(crate::setup))
+            .add_systems(Update, update);
     }
 }
 
-fn responsive_layout(
-    windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
-    mut rows: Query<&mut Node, With<HudBottomRow>>,
-    mut panels: ResponsivePanels,
-    mut hotbars: ResponsiveHotbars,
-) {
-    let narrow = windows
-        .iter()
-        .next()
-        .is_some_and(|window| window.width() < 700.0);
-    for mut row in &mut rows {
-        row.flex_direction = if narrow {
-            FlexDirection::Column
-        } else {
-            FlexDirection::Row
-        };
-        row.align_items = if narrow {
-            AlignItems::Stretch
-        } else {
-            AlignItems::End
-        };
-        row.justify_content = if narrow {
-            JustifyContent::End
-        } else {
-            JustifyContent::SpaceBetween
-        };
-    }
-    for mut panel in &mut panels {
-        panel.width = Val::Percent(if narrow { 100.0 } else { 25.0 });
-        panel.max_width = Val::Px(if narrow { 420.0 } else { 260.0 });
-    }
-    for mut hotbar in &mut hotbars {
-        hotbar.width = Val::Percent(if narrow { 100.0 } else { 42.0 });
-    }
-}
-
-fn panel() -> Node {
-    Node {
-        flex_direction: FlexDirection::Column,
-        padding: UiRect::all(Val::Px(8.0)),
-        row_gap: Val::Px(5.0),
-        ..default()
-    }
-}
-
-fn label(text: &str, size: f32) -> (Text, TextFont, TextColor) {
-    (
-        Text::new(text),
-        TextFont::from_font_size(size),
-        TextColor(Color::srgb(0.88, 0.90, 0.84)),
-    )
-}
-
-fn icon(handle: Handle<Image>, size: f32) -> (ImageNode, Node) {
-    (
-        ImageNode::new(handle),
-        Node {
-            width: Val::Px(size),
-            height: Val::Px(size),
-            ..default()
-        },
-    )
-}
-
-fn bar(parent: &mut ChildSpawnerCommands, meter: Meter, color: Color, height: f32) {
-    parent
-        .spawn((
-            Node {
-                width: Val::Percent(100.0),
-                height: Val::Px(height),
-                ..default()
-            },
-            BackgroundColor(Color::srgb(0.20, 0.23, 0.23)),
-        ))
-        .with_children(|parent| {
-            parent.spawn((
+fn bar(p: &mut ChildSpawnerCommands, meter: Meter, node: Node, color: Color) {
+    p.spawn((node, BackgroundColor(INK)))
+        .with_children(|track| {
+            track.spawn((
                 meter,
                 Node {
-                    width: Val::Percent(100.0),
-                    height: Val::Percent(100.0),
+                    height: Val::Percent(100.),
                     ..default()
                 },
                 BackgroundColor(color),
             ));
         });
 }
-
-fn setup(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
-    let Some(mut images) = images else {
+fn setup(
+    mut commands: Commands,
+    images: Option<ResMut<Assets<Image>>>,
+    art: Option<Res<crate::art::PixelArt>>,
+) {
+    let (Some(mut images), Some(art)) = (images, art) else {
         return;
     };
-    let icons = Icons(std::array::from_fn(|i| {
-        images.add(crate::art::image(icon_data(i), false))
+    let icons = Icons(std::array::from_fn(|i| match i {
+        3..=5 => art.guns[i - 3].clone(),
+        _ => images.add(crate::art::image(icon_data(i), false)),
     }));
-    let bg = BackgroundColor(Color::srgba(0.07, 0.10, 0.11, 0.88));
     commands
         .spawn((
             HudRoot,
             Node {
                 position_type: PositionType::Absolute,
-                width: Val::Percent(100.0),
-                height: Val::Percent(100.0),
+                width: Val::Percent(100.),
+                height: Val::Percent(100.),
                 ..default()
             },
             Visibility::Hidden,
         ))
         .with_children(|root| {
-            root.spawn((
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: Val::Px(12.0),
-                    top: Val::Px(8.0),
-                    width: Val::Px(128.0),
-                    justify_content: JustifyContent::Center,
-                    ..default()
-                },
-                Counter::Region,
-                label("REGION 01", 13.0),
-            ));
-            root.spawn((
-                Node {
-                    position_type: PositionType::Absolute,
-                    bottom: Val::Px(20.0),
-                    left: Val::Px(12.0),
-                    right: Val::Px(12.0),
-                    column_gap: Val::Px(8.0),
-                    justify_content: JustifyContent::SpaceBetween,
-                    align_items: AlignItems::End,
-                    ..default()
-                },
-                HudBottomRow,
-            ))
-            .with_children(|row| {
-                row.spawn((
-                    Node {
-                        width: Val::Percent(25.0),
-                        min_width: Val::Px(112.0),
-                        ..panel()
-                    },
-                    HudPanel,
-                    bg,
-                ))
+            root.spawn((rect(16., 14., 116., 152.), BackgroundColor(PANEL)))
                 .with_children(|p| {
-                    p.spawn((Counter::Stamina, label("DODGE", 12.0)));
-                    for (i, meter, color, height) in [
-                        (0, Meter::Health, Color::srgb(0.81, 0.33, 0.30), 12.0),
-                        (1, Meter::Shield, Color::srgb(0.39, 0.68, 0.85), 8.0),
-                        (2, Meter::Armor, Color::srgb(0.72, 0.64, 0.44), 6.0),
-                    ] {
-                        p.spawn(Node {
-                            align_items: AlignItems::Center,
-                            column_gap: Val::Px(6.0),
-                            ..default()
-                        })
-                        .with_children(|line| {
-                            line.spawn(icon(icons.0[i].clone(), 22.0));
-                            line.spawn((
-                                [Counter::Health, Counter::Shield, Counter::Armor][i],
-                                label("", 12.0),
-                            ));
-                            line.spawn(Node {
-                                flex_grow: 1.0,
-                                ..default()
-                            })
-                            .with_children(|p| bar(p, meter, color, height));
-                        });
+                    p.spawn((
+                        Counter::Region,
+                        rect(12., 5., 100., 20.),
+                        label("REGION 01", 16., CREAM),
+                    ));
+                    write(p, 12., 128., "[M] Map", 15., MUTED);
+                });
+            root.spawn(Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(18.),
+                right: Val::Px(18.),
+                bottom: Val::Px(18.),
+                align_items: AlignItems::End,
+                justify_content: JustifyContent::SpaceBetween,
+                ..default()
+            })
+            .with_children(|row| {
+                row.spawn(panel(226., 120.)).with_children(|p| {
+                    p.spawn((
+                        Counter::Stamina,
+                        rect(10., 5., 200., 20.),
+                        label("", 16., MINT),
+                    ));
+                    for (i, (counter, meter, c)) in [
+                        (Counter::Health, Meter::Health, RED),
+                        (
+                            Counter::Shield,
+                            Meter::Shield,
+                            Color::srgb_u8(113, 196, 248),
+                        ),
+                        (Counter::Armor, Meter::Armor, GOLD),
+                    ]
+                    .into_iter()
+                    .enumerate()
+                    {
+                        let y = 26. + i as f32 * 27.;
+                        p.spawn((rect(8., y, 26., 26.), ImageNode::new(icons.0[i].clone())));
+                        p.spawn((counter, rect(40., y + 3., 38., 20.), label("", 17., CREAM)));
+                        bar(p, meter, rect(80., y + 8., 126., 10.), c);
                     }
                 });
-                row.spawn((
-                    Node {
-                        width: Val::Percent(42.0),
-                        column_gap: Val::Px(4.0),
-                        justify_content: JustifyContent::Center,
-                        ..default()
-                    },
-                    HudHotbar,
-                ))
-                .with_children(|p| {
+                row.spawn(panel(280., 104.)).with_children(|p| {
+                    p.spawn((
+                        Counter::Level,
+                        rect(8., 4., 70., 20.),
+                        label("", 15., CREAM),
+                    ));
+                    bar(p, Meter::Experience, rect(78., 10., 184., 6.), MINT);
                     for i in 0..4 {
                         p.spawn((
-                            Node {
-                                width: Val::Percent(24.0),
-                                min_width: Val::Px(34.0),
-                                height: Val::Px(48.0),
-                                align_items: AlignItems::Center,
-                                justify_content: JustifyContent::Center,
-                                flex_direction: FlexDirection::Column,
-                                ..default()
-                            },
-                            bg,
+                            rect(8. + i as f32 * 65., 30., 60., 60.),
+                            BackgroundColor(SLOT),
                         ))
                         .with_children(|slot| {
-                            slot.spawn(label(["4", "5", "6", "7"][i], 10.0));
-                            slot.spawn((HotbarIcon(i), icon(icons.0[6].clone(), 24.0)));
-                            slot.spawn((Counter::Hotbar(i), label("", 12.0)));
+                            slot.spawn((
+                                HotbarIcon(i),
+                                rect(13., 12., 34., 34.),
+                                ImageNode::new(icons.0[6].clone()),
+                            ));
+                            write(slot, 4., 2., (i + 4).to_string(), 15., MUTED);
+                            slot.spawn((
+                                Counter::Hotbar(i),
+                                rect(34., 40., 26., 19.),
+                                label("", 16., CREAM),
+                            ));
                         });
                     }
                 });
-                row.spawn((
-                    Node {
-                        width: Val::Percent(25.0),
-                        min_width: Val::Px(112.0),
-                        ..panel()
-                    },
-                    HudPanel,
-                    bg,
-                ))
-                .with_children(|p| {
-                    p.spawn(Node {
-                        align_items: AlignItems::Center,
-                        column_gap: Val::Px(6.0),
-                        ..default()
-                    })
-                    .with_children(|line| {
-                        line.spawn((WeaponIcon, icon(icons.0[3].clone(), 40.0)));
-                        line.spawn((Counter::Ammo, label("", 20.0)));
-                    });
-                    bar(p, Meter::Reload, Color::srgb(0.84, 0.69, 0.35), 4.0);
-                    p.spawn(Node {
-                        align_items: AlignItems::Center,
-                        column_gap: Val::Px(6.0),
-                        ..default()
-                    })
-                    .with_children(|line| {
-                        line.spawn(icon(icons.0[7].clone(), 22.0));
-                        line.spawn((Counter::Weight, label("", 12.0)));
-                    });
-                    bar(p, Meter::Weight, Color::srgb(0.74, 0.64, 0.42), 5.0);
+                row.spawn(panel(226., 102.)).with_children(|p| {
+                    p.spawn((
+                        WeaponIcon,
+                        rect(10., 0., 52., 52.),
+                        ImageNode::new(icons.0[3].clone()),
+                    ));
+                    p.spawn((
+                        Counter::Ammo,
+                        rect(73., 6., 135., 36.),
+                        label("", 30., CREAM),
+                    ));
+                    p.spawn((
+                        Counter::Reserve,
+                        rect(130., 15., 86., 25.),
+                        label("", 18., MUTED),
+                    ));
+                    bar(p, Meter::Reload, rect(10., 48., 196., 4.), GOLD);
+                    p.spawn((
+                        Counter::Weight,
+                        rect(10., 58., 204., 24.),
+                        label("", 16., CREAM),
+                    ));
+                    bar(p, Meter::Weight, rect(10., 82., 196., 5.), GOLD);
                 });
-            });
-            root.spawn(Node {
-                position_type: PositionType::Absolute,
-                bottom: Val::Px(5.0),
-                left: Val::Px(12.0),
-                right: Val::Px(12.0),
-                ..default()
-            })
-            .with_children(|p| {
-                bar(p, Meter::Experience, Color::srgb(0.60, 0.72, 0.43), 6.0);
-            });
-            root.spawn(Node {
-                position_type: PositionType::Absolute,
-                bottom: Val::Px(2.0),
-                width: Val::Percent(100.0),
-                justify_content: JustifyContent::Center,
-                ..default()
-            })
-            .with_children(|p| {
-                p.spawn((Counter::Level, label("", 12.0), bg));
             });
         });
     commands.insert_resource(icons);
 }
-
 type HudResources<'w> = (
     Res<'w, State<GameState>>,
     Res<'w, Arsenal>,
     Res<'w, Loadout>,
-    Res<'w, RunBuild>,
+    Res<'w, crate::minimap::Discovery>,
     Res<'w, crate::arena::Round>,
     Option<Res<'w, Icons>>,
     Res<'w, crate::stash::Stash>,
 );
 
 fn update(
-    (state, arsenal, loadout, build, round, icons, stash): HudResources,
+    (state, arsenal, loadout, map, round, icons, stash): HudResources,
     player: Query<(&Health, &Defense, &crate::controls::Dodge), With<Player>>,
-    mut roots: Query<&mut Visibility, With<HudRoot>>,
+    (mut roots, overlays): (Query<&mut Visibility, With<HudRoot>>, OverlayState),
     mut meters: Query<(&Meter, &mut Node, &mut BackgroundColor)>,
     mut counters: Query<(&Counter, &mut Text)>,
     mut weapons: Query<&mut ImageNode, (With<WeaponIcon>, Without<HotbarIcon>)>,
     mut hotbar_icons: HotbarImages,
 ) {
+    let build = &overlays.build;
     for mut visibility in &mut roots {
-        *visibility = if *state.get() == GameState::Playing {
+        *visibility = if *state.get() == GameState::Playing
+            && !overlays.inventory.open
+            && !overlays.picking()
+            && !map.expanded
+        {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -624,25 +523,26 @@ fn update(
     for (counter, mut text) in &mut counters {
         let value = match counter {
             Counter::Ammo if arsenal.reload > 0.0 => "RELOAD".to_owned(),
-            Counter::Ammo => format!(
-                "{} / {}",
-                arsenal.magazines[arsenal.selected],
+            Counter::Ammo => arsenal.magazines[arsenal.selected].to_string(),
+            Counter::Reserve if arsenal.reload > 0. => String::new(),
+            Counter::Reserve => format!(
+                "/ {}",
                 loadout.storage.count(
                     crate::weapons::item_index(loadout.weapons[arsenal.selected])
                         .map(crate::weapons::ammo_type)
                         .unwrap_or(crate::items::ItemId::Ammo),
                 )
             ),
-            Counter::Weight => format!("{kg:.1} kg  {used}/{}", usize::from(w) * usize::from(h)),
-            Counter::Hotbar(slot) => stash.hotbar[*slot].map_or_else(
-                || "–".to_owned(),
-                |item| loadout.storage.count(item).to_string(),
-            ),
+            Counter::Weight => {
+                format!("[Tab] {kg:.1}kg {used}/{}", usize::from(w) * usize::from(h))
+            }
+            Counter::Hotbar(slot) => stash.hotbar[*slot]
+                .map_or_else(String::new, |item| loadout.storage.count(item).to_string()),
             Counter::Level => format!(" LV {} ", build.level + 1),
             Counter::Stamina => format!(
                 "DODGE {}{}",
-                "■".repeat(usize::from(dodge.charges)),
-                "□".repeat(usize::from(dodge.capacity.saturating_sub(dodge.charges)))
+                "◆".repeat(usize::from(dodge.charges)),
+                "◇".repeat(usize::from(dodge.capacity.saturating_sub(dodge.charges)))
             ),
             Counter::Health => format!("{:.0}", health.0),
             Counter::Shield => format!("{:.0}", defense.shield),
@@ -658,8 +558,12 @@ fn update(
             image.image = icons.item(loadout.weapons[arsenal.selected]);
         }
         for (slot, mut image) in &mut hotbar_icons {
-            image.image =
-                stash.hotbar[slot.0].map_or_else(|| icons.0[6].clone(), |item| icons.item(item));
+            if let Some(item) = stash.hotbar[slot.0] {
+                image.image = icons.item(item);
+                image.color = Color::WHITE;
+            } else {
+                image.color = Color::NONE;
+            }
         }
     }
 }

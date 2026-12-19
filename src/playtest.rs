@@ -1,3 +1,4 @@
+use crate::{hud::Icons, items::ItemId, ui::*};
 use bevy::prelude::*;
 
 use crate::{GameState, combat::HitResolved};
@@ -8,7 +9,7 @@ pub struct PlaytestPlugin;
 struct Message;
 
 #[derive(Component)]
-struct MenuAction(KeyCode);
+pub(crate) struct MenuAction(pub KeyCode);
 
 #[derive(Component)]
 struct AugmentCard(usize);
@@ -23,134 +24,25 @@ struct ExtractionFill;
 struct ExtractionLabel;
 
 #[derive(Component)]
-struct RecoveredLoot;
+struct Picker(Vec<(usize, u8)>);
 
 #[derive(Component)]
 struct DamageNumber(f32);
 
 impl Plugin for PlaytestPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup).add_systems(
+        app.add_systems(
             Update,
             (
-                hud,
+                dialogs,
                 feedback,
                 animate_numbers,
-                menu_buttons,
                 menu_click,
                 augment_cards,
                 augment_click,
                 extraction_meter,
-                recovered_loot,
-                responsive_message,
-                responsive_extraction,
             ),
         );
-    }
-}
-
-fn setup(mut commands: Commands, images: Option<Res<Assets<Image>>>) {
-    if images.is_none() {
-        return;
-    }
-    commands
-        .spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                width: Val::Percent(100.0),
-                height: Val::Percent(100.0),
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::Center,
-                ..default()
-            },
-            bevy::ui::FocusPolicy::Pass,
-            GlobalZIndex(10),
-        ))
-        .with_children(|parent| {
-            parent.spawn((
-                Message,
-                Text::new(""),
-                TextFont::from_font_size(20.0),
-                TextLayout::new_with_justify(JustifyText::Center),
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: Val::Percent(4.0),
-                    top: Val::Percent(25.0),
-                    width: Val::Percent(42.0),
-                    padding: UiRect::all(Val::Px(24.0)),
-                    ..default()
-                },
-                BackgroundColor(Color::srgba(0.07, 0.10, 0.11, 0.94)),
-                Visibility::Hidden,
-            ));
-        });
-}
-
-type MessageText<'w, 's> =
-    Query<'w, 's, (&'static mut Text, &'static mut Visibility), With<Message>>;
-
-type HudState<'w> = (
-    Res<'w, State<GameState>>,
-    Res<'w, crate::seed::SeedSelection>,
-    Res<'w, crate::expedition::Expedition>,
-    Res<'w, crate::extraction::Extraction>,
-    Res<'w, crate::stash::Stash>,
-);
-
-fn hud((state, seed, expedition, extraction, stash): HudState, mut message: MessageText) {
-    let menu = format!(
-        "RUCKSHOT\nLOADOUT PREPARATION\nSeed: {} | Stash: {} stacks\n\n[K] Deposit     [L] Withdraw\n\n[ENTER] Deploy\n\nE loot / H heal / M map / F gate\n= / - Zoom     [ / ] UI scale",
-        if seed.digits.is_empty() {
-            "random"
-        } else {
-            &seed.digits
-        },
-        stash.items.len()
-    );
-    let recovered = expedition
-        .recovered_items
-        .iter()
-        .map(|stack| format!("{} ×{}", stack.item.definition().name, stack.count))
-        .collect::<Vec<_>>()
-        .join("\n");
-    let result = format!(
-        "{}\nTime {:.0}s | {} kills | {} bosses | {} regions\n{} units banked\n{}\n\n[ENTER] Return to stash",
-        if *state.get() == GameState::Victory {
-            "EXTRACTED"
-        } else {
-            "EXPEDITION LOST"
-        },
-        expedition.seconds,
-        expedition.kills,
-        expedition.bosses,
-        expedition.regions,
-        expedition.recovered,
-        recovered
-    );
-    let countdown = extraction.active.map_or_else(String::new, |index| {
-        format!(
-            "{} EXTRACTION\n{:.1}s remaining",
-            ["Standard", "Contested", "Conditional"][index],
-            extraction.remaining
-        )
-    });
-    let value = match state.get() {
-        GameState::Loading => "Loading",
-        GameState::Menu => menu.as_str(),
-        GameState::Playing if extraction.active.is_none() => "",
-        GameState::Playing => countdown.as_str(),
-        GameState::Paused => "PAUSED\nESC to resume",
-        GameState::Victory | GameState::Defeat => result.as_str(),
-    };
-    for (mut text, mut visibility) in &mut message {
-        *visibility = if value.is_empty() {
-            Visibility::Hidden
-        } else {
-            Visibility::Inherited
-        };
-        if text.0 != value {
-            text.0 = value.to_owned();
-        }
     }
 }
 
@@ -187,52 +79,6 @@ fn animate_numbers(
     }
 }
 
-fn menu_buttons(
-    mut commands: Commands,
-    state: Res<State<GameState>>,
-    old: Query<Entity, With<MenuAction>>,
-    icons: Option<Res<crate::hud::Icons>>,
-) {
-    if !state.is_changed() || icons.is_none() {
-        return;
-    }
-    for entity in &old {
-        commands.entity(entity).despawn();
-    }
-    let actions: &[(&str, KeyCode)] = match state.get() {
-        GameState::Menu => &[
-            ("Deposit", KeyCode::KeyK),
-            ("Withdraw", KeyCode::KeyL),
-            ("Deploy", KeyCode::Enter),
-        ],
-        GameState::Paused => &[("Resume", KeyCode::Escape)],
-        GameState::Victory | GameState::Defeat => &[("Return", KeyCode::Enter)],
-        _ => &[],
-    };
-    for (i, &(name, key)) in actions.iter().enumerate() {
-        commands
-            .spawn((
-                MenuAction(key),
-                Button,
-                Node {
-                    position_type: PositionType::Absolute,
-                    bottom: Val::Px(60.0),
-                    left: Val::Px(20.0 + i as f32 * 124.0),
-                    width: Val::Px(116.0),
-                    height: Val::Px(42.0),
-                    justify_content: JustifyContent::Center,
-                    align_items: AlignItems::Center,
-                    ..default()
-                },
-                GlobalZIndex(30),
-                BackgroundColor(Color::srgb(0.22, 0.32, 0.29)),
-            ))
-            .with_children(|p| {
-                p.spawn((Text::new(name), TextFont::from_font_size(16.0)));
-            });
-    }
-}
-
 fn menu_click(
     mut next: ResMut<NextState<GameState>>,
     state: Res<State<GameState>>,
@@ -256,81 +102,6 @@ fn menu_click(
                 _ => {}
             }
         }
-    }
-}
-
-fn augment_cards(
-    mut commands: Commands,
-    state: Res<State<GameState>>,
-    build: Res<crate::augments::RunBuild>,
-    extraction: Res<crate::extraction::Extraction>,
-    icons: Option<Res<crate::hud::Icons>>,
-    old: Query<(Entity, &AugmentCard)>,
-) {
-    let Some(icons) = icons else { return };
-    let visible = *state.get() == GameState::Playing && extraction.active.is_none();
-    if !visible || build.choices.is_empty() {
-        for (entity, _) in &old {
-            commands.entity(entity).despawn();
-        }
-        return;
-    }
-    if old.iter().count() == build.choices.len()
-        && old.iter().all(|(_, card)| build.choices.contains(&card.0))
-        && !state.is_changed()
-    {
-        return;
-    }
-    for (entity, _) in &old {
-        commands.entity(entity).despawn();
-    }
-    for (slot, &index) in build.choices.iter().enumerate() {
-        let item = [
-            crate::items::ItemId::Ammo,
-            crate::items::ItemId::Smg,
-            crate::items::ItemId::Shells,
-            crate::items::ItemId::Scout,
-            crate::items::ItemId::Shield,
-            crate::items::ItemId::Medkit,
-        ][index];
-        commands
-            .spawn((
-                AugmentCard(index),
-                Button,
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: Val::Percent(20.0 + slot as f32 * 20.0),
-                    top: Val::Percent(25.0),
-                    width: Val::Percent(19.0),
-                    padding: UiRect::all(Val::Px(12.0)),
-                    flex_direction: FlexDirection::Column,
-                    align_items: AlignItems::Center,
-                    row_gap: Val::Px(8.0),
-                    ..default()
-                },
-                GlobalZIndex(25),
-                BackgroundColor(Color::srgb(0.12, 0.19, 0.18)),
-            ))
-            .with_children(|p| {
-                p.spawn((
-                    ImageNode::new(icons.item(item)),
-                    Node {
-                        width: Val::Px(48.0),
-                        height: Val::Px(48.0),
-                        ..default()
-                    },
-                ));
-                p.spawn((
-                    Text::new(format!(
-                        "[{}] {}\nRank {} → {}",
-                        slot + 4,
-                        crate::augments::NAMES[index],
-                        build.ranks[index],
-                        build.ranks[index] + 1
-                    )),
-                    TextFont::from_font_size(16.0),
-                ));
-            });
     }
 }
 
@@ -360,6 +131,7 @@ fn extraction_meter(
 ) {
     let active = extraction
         .active
+        .or(extraction.locked.then_some(2))
         .filter(|_| *state.get() == GameState::Playing);
     let Some(index) = active else {
         for entity in &bars {
@@ -368,7 +140,11 @@ fn extraction_meter(
         return;
     };
     let duration = if index == 1 { 15.0 } else { 5.0 };
-    let width = (1.0 - extraction.remaining / duration).clamp(0.0, 1.0) * 40.0;
+    let width = if extraction.locked {
+        0.
+    } else {
+        (1. - extraction.remaining / duration).clamp(0., 1.) * 100.
+    };
     if bars.is_empty() {
         commands
             .spawn((
@@ -376,21 +152,22 @@ fn extraction_meter(
                 Node {
                     position_type: PositionType::Absolute,
                     left: Val::Percent(30.0),
-                    top: Val::Percent(58.0),
+                    top: Val::Px(22.),
                     width: Val::Percent(40.0),
                     padding: UiRect::all(Val::Px(8.0)),
                     flex_direction: FlexDirection::Column,
                     row_gap: Val::Px(4.0),
                     ..default()
                 },
-                GlobalZIndex(15),
-                BackgroundColor(Color::srgba(0.05, 0.08, 0.09, 0.88)),
+                GlobalZIndex(6),
+                BackgroundColor(PANEL),
             ))
             .with_children(|root| {
                 root.spawn((
                     ExtractionLabel,
                     Text::new(""),
-                    TextFont::from_font_size(14.0),
+                    TextFont::from_font_size(16.0),
+                    TextColor(CREAM),
                 ));
                 root.spawn((
                     Node {
@@ -413,16 +190,24 @@ fn extraction_meter(
                 });
             });
     }
-    let title = if extraction.contested {
-        "CONTESTED · CLEAR HOSTILES"
-    } else {
-        "HOLD EXTRACTION"
-    };
     for mut text in &mut labels {
-        text.0 = format!("{title}  ·  {:.1}s", extraction.remaining);
+        text.0 = if extraction.locked {
+            "LOCKED / Eliminate all enemies".to_owned()
+        } else if extraction.contested {
+            format!(
+                "EXTRACTION PAUSED   {:.1}s\nClear nearby enemies to resume",
+                extraction.remaining
+            )
+        } else {
+            format!(
+                "{} EXTRACTION   {:.1}s",
+                ["STANDARD", "CONTESTED", "CONDITIONAL"][index],
+                extraction.remaining
+            )
+        };
     }
     for (mut node, mut color) in &mut fills {
-        node.width = Val::Percent(width / 40.0 * 100.0);
+        node.width = Val::Percent(width);
         color.0 = if extraction.contested {
             Color::srgb(0.85, 0.28, 0.23)
         } else {
@@ -431,93 +216,171 @@ fn extraction_meter(
     }
 }
 
-fn responsive_message(
-    windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
-    mut messages: Query<&mut Node, With<Message>>,
-) {
-    let narrow = windows
-        .iter()
-        .next()
-        .is_some_and(|window| window.width() < 700.0);
-    for mut node in &mut messages {
-        node.left = Val::Percent(4.0);
-        node.top = Val::Percent(if narrow { 4.0 } else { 25.0 });
-        node.width = Val::Percent(if narrow { 92.0 } else { 42.0 });
-    }
-}
-
-fn responsive_extraction(
-    windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
-    mut panels: Query<&mut Node, With<ExtractionMeter>>,
-) {
-    let narrow = windows
-        .iter()
-        .next()
-        .is_some_and(|window| window.width() < 700.0);
-    for mut panel in &mut panels {
-        panel.left = Val::Percent(if narrow { 6.0 } else { 30.0 });
-        panel.width = Val::Percent(if narrow { 88.0 } else { 40.0 });
-    }
-}
-
-fn recovered_loot(
+fn dialogs(
     mut commands: Commands,
     state: Res<State<GameState>>,
     stats: Res<crate::expedition::Expedition>,
-    icons: Option<Res<crate::hud::Icons>>,
-    old: Query<Entity, With<RecoveredLoot>>,
+    old: Query<Entity, With<Message>>,
+    icons: Option<Res<Icons>>,
 ) {
     if !state.is_changed() {
         return;
     }
-    for entity in &old {
-        commands.entity(entity).despawn();
+    for e in &old {
+        commands.entity(e).despawn();
     }
     let Some(icons) = icons else { return };
-    if *state.get() != GameState::Victory {
+    let paused = *state.get() == GameState::Paused;
+    let won = *state.get() == GameState::Victory;
+    if !paused && !won && *state.get() != GameState::Defeat {
         return;
     }
-    commands
-        .spawn((
-            RecoveredLoot,
-            Node {
-                position_type: PositionType::Absolute,
-                left: Val::Percent(15.0),
-                right: Val::Percent(15.0),
-                top: Val::Percent(12.0),
-                flex_wrap: FlexWrap::Wrap,
-                justify_content: JustifyContent::Center,
-                column_gap: Val::Px(4.0),
-                row_gap: Val::Px(4.0),
-                ..default()
-            },
-            GlobalZIndex(15),
-        ))
-        .with_children(|root| {
-            for stack in &stats.recovered_items {
-                root.spawn((
-                    Node {
-                        width: Val::Px(48.0),
-                        flex_direction: FlexDirection::Column,
-                        align_items: AlignItems::Center,
-                        ..default()
-                    },
-                    BackgroundColor(Color::srgb(0.12, 0.19, 0.18)),
+    commands.spawn((Message, modal(40))).with_children(|root| {
+        if paused {
+            root.spawn(panel(506., 370.)).with_children(|p| {
+                write(p, 28., 20., "Paused", 32., CREAM);
+                write(p, 28., 78., "FIELD CONTROLS", 16., GOLD);
+                write(p, 28., 108., "[E] Loot    [H] Heal    [F] Gate", 19., CREAM);
+                write(p, 28., 142., "[M] Map    [Tab] Inventory", 19., CREAM);
+                write(p, 28., 196., "DISPLAY", 16., GOLD);
+                write(p, 28., 226., "[-] [=] Zoom     [0] Reset zoom", 18., CREAM);
+                write(p, 28., 258., "[ ]  UI scale", 18., CREAM);
+                p.spawn(button(
+                    MenuAction(KeyCode::Escape),
+                    rect(274., 298., 198., 44.),
+                    true,
                 ))
-                .with_children(|slot| {
-                    slot.spawn((
-                        ImageNode::new(icons.item(stack.item)),
-                        Node {
-                            width: Val::Px(40.0),
-                            height: Val::Px(40.0),
-                            ..default()
-                        },
-                    ));
-                    slot.spawn((
-                        Text::new(stack.count.to_string()),
-                        TextFont::from_font_size(12.0),
-                    ));
+                .with_child(label("[ESC] Resume", 20., INK));
+            });
+            return;
+        }
+        root.spawn(panel(752., 446.)).with_children(|p| {
+            write(p, 26., 20., "RUN REPORT", 16., MUTED);
+            write(
+                p,
+                26.,
+                48.,
+                if won { "Extracted" } else { "Expedition lost" },
+                32.,
+                if won { MINT } else { RED },
+            );
+            let time = stats.seconds as u32;
+            write(
+                p,
+                26.,
+                96.,
+                format!(
+                    "{:02}m {:02}s    Kills {}    Bosses {}    Regions {}",
+                    time / 60,
+                    time % 60,
+                    stats.kills,
+                    stats.bosses,
+                    stats.regions
+                ),
+                18.,
+                CREAM,
+            );
+            let items = if won {
+                &stats.recovered_items
+            } else {
+                &stats.lost_items
+            };
+            let total: u32 = items.iter().map(|s| s.count).sum();
+            write(
+                p,
+                26.,
+                136.,
+                format!("{}   {total} units", if won { "BANKED" } else { "LOST" }),
+                17.,
+                GOLD,
+            );
+            for (i, stack) in items.iter().enumerate() {
+                let x = 26. + (i % 6) as f32 * 116.;
+                let y = 166. + (i / 6) as f32 * 34.;
+                p.spawn((rect(x, y, 110., 31.), BackgroundColor(SLOT)));
+                p.spawn((
+                    rect(x + 4., y, 31., 31.),
+                    ImageNode::new(icons.item(stack.item)),
+                ));
+                write(p, x + 36., y + 6., format!("x{}", stack.count), 17., CREAM);
+            }
+            p.spawn(button(
+                MenuAction(KeyCode::Enter),
+                rect(420., 380., 292., 42.),
+                true,
+            ))
+            .with_child(label("[ENTER] Return to stash", 18., INK));
+        });
+    });
+}
+
+fn augment_cards(
+    mut commands: Commands,
+    state: Res<State<GameState>>,
+    overlays: OverlayState,
+    icons: Option<Res<Icons>>,
+    old: Query<(Entity, &Picker)>,
+) {
+    let Some(icons) = icons else { return };
+    let build = &overlays.build;
+    let visible = *state.get() == GameState::Playing && overlays.picking();
+    for (e, previous) in &old {
+        if visible
+            && previous
+                .0
+                .iter()
+                .copied()
+                .eq(build.choices.iter().map(|&i| (i, build.ranks[i])))
+        {
+            return;
+        }
+        commands.entity(e).despawn();
+    }
+    if !visible {
+        return;
+    }
+    let picker = Picker(build.choices.iter().map(|&i| (i, build.ranks[i])).collect());
+    commands.spawn((picker, modal(26))).with_children(|root| {
+        root.spawn(panel(832., 304.)).with_children(|p| {
+            write(p, 24., 20., "LEVEL UP", 16., GOLD);
+            write(p, 24., 44., "Choose an upgrade", 28., CREAM);
+            for (slot, &index) in build.choices.iter().enumerate() {
+                let item = [
+                    ItemId::Ammo,
+                    ItemId::Smg,
+                    ItemId::Shells,
+                    ItemId::Scout,
+                    ItemId::Shield,
+                    ItemId::Medkit,
+                ][index];
+                let (name, effect) = crate::augments::DESCRIPTIONS[index];
+                p.spawn(button(
+                    AugmentCard(index),
+                    rect(22. + slot as f32 * 262., 92., 254., 146.),
+                    false,
+                ))
+                .with_children(|c| {
+                    c.spawn((rect(10., 6., 40., 40.), ImageNode::new(icons.item(item))));
+                    write(c, 56., 16., format!("[{}] {name}", slot + 4), 18., CREAM);
+                    write(
+                        c,
+                        14.,
+                        56.,
+                        format!("+{}", effect.replace(", ", ",\n")),
+                        17.,
+                        MINT,
+                    );
+                    write(
+                        c,
+                        14.,
+                        110.,
+                        format!("Rank {} → {}", build.ranks[index], build.ranks[index] + 1),
+                        16.,
+                        MUTED,
+                    );
                 });
             }
+            write(p, 24., 256., "Click a card or press its number", 16., CREAM);
         });
+    });
 }

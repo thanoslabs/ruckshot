@@ -75,7 +75,7 @@ impl Plugin for AugmentPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            (award, offer, select)
+            (select.after(crate::arena::use_medkit), award, offer)
                 .chain()
                 .run_if(in_state(GameState::Playing)),
         );
@@ -95,13 +95,13 @@ fn award(stats: Res<Expedition>, mut build: ResMut<RunBuild>) {
     build.grant(bosses.saturating_mul(125));
 }
 
-pub const NAMES: [&str; 6] = [
-    "Heavy rounds +15% damage",
-    "Rapid fire +12% rate",
-    "Quick hands +20% reload rate",
-    "Fleet foot +10% speed",
-    "Evasion +1 charge, +15% recovery",
-    "Medic +20% healing",
+pub const DESCRIPTIONS: [(&str, &str); 6] = [
+    ("Heavy rounds", "15% damage"),
+    ("Rapid fire", "12% fire rate"),
+    ("Quick hands", "20% reload rate"),
+    ("Fleet foot", "10% speed"),
+    ("Evasion", "1 charge, +15% recovery"),
+    ("Medic", "20% healing"),
 ];
 
 fn offer(mut build: ResMut<RunBuild>, region: Res<crate::world_view::ActiveRegion>) {
@@ -116,7 +116,15 @@ fn offer(mut build: ResMut<RunBuild>, region: Res<crate::world_view::ActiveRegio
         .collect();
 }
 
-fn select(keys: Res<ButtonInput<KeyCode>>, mut build: ResMut<RunBuild>) {
+fn select(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut build: ResMut<RunBuild>,
+    inventory: Res<crate::inventory_ui::InventoryView>,
+    extraction: Res<crate::extraction::Extraction>,
+) {
+    if inventory.open || extraction.active.is_some() || keys.just_pressed(KeyCode::Tab) {
+        return;
+    }
     for (slot, key) in [KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6]
         .into_iter()
         .enumerate()

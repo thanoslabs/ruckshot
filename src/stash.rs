@@ -162,7 +162,8 @@ pub(crate) fn assign_hotbar(stash: &mut Stash, slot: usize, item: Option<crate::
     }
 }
 
-pub fn lose(mut loadout: ResMut<Loadout>) {
+pub fn lose(mut loadout: ResMut<Loadout>, mut stats: ResMut<crate::expedition::Expedition>) {
+    stats.lost_items = loadout.storage.entries().iter().map(|p| p.stack).collect();
     *loadout = Loadout::default();
 }
 
